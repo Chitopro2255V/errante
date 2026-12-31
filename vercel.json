@@ -5,6 +5,12 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "solarsystemimmersive.vercel.app" }],
+      "destination": "https://universo-errante.vercel.app/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "solarsystemimmersive.vercel.app" }],
       "destination": "https://universo-errante.vercel.app/:path*",
