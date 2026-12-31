@@ -259,3 +259,5 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 }
 @media (max-height: 640px) and (min-width: 860px) { .regla-hito:nth-of-type(even) { display: none; } #portada h1 { font-size: 88px; } #ficha h2 { font-size: 40px; } .ficha-botones { margin-bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+/* Con la ficha abierta en pantallas medianas queda poco cielo: los hitos de la regla solo aparecen al señalarla. */
+@media (max-width: 1180px) and (min-width: 860px) { .con-ficha #regla.viva:not(:hover, :focus-within) .regla-hito { opacity: 0; } }

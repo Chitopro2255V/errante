@@ -332,6 +332,7 @@ export class App {
       this.labels.avoid = document.body.classList.contains('limpia') ? [] : boxes.map((s) => document.querySelector(s)?.getBoundingClientRect()).filter((r): r is DOMRect => !!r && r.width > 0);
       // El reloj solo importa donde algo se mueve a la vista.
       const k = rig.focus.kind;
+      document.body.classList.toggle('con-ficha', this.panel.open);
       document.body.classList.toggle('sin-tiempo', rig.dist > 0.3 * LY || k === 'nebulosa' || k === 'galaxia' || k === 'púlsar');
     }
   }

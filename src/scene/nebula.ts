@@ -28,10 +28,13 @@ vec4 field(vec3 p){
     e=uC0*d*fil*1.9; e+=uC2*rim*d*fil*1.7; e+=uC1*exp(-cav*4.2)*(.05+.95*b.g*b.g*c.g)*env*1.5; e+=mix(uC0,uC1,.35)*smoothstep(.35,.75,a.r)*env*.055;
     float lane=smoothstep(.52,.76,b.b*.62+a.b*.42)*env; k=(lane*3.6+d*.8)*uDust;
     if(uMode==4){
-      vec3 w=(b.rgb-.5)*.10+(c.rgb-.5)*.045; vec3 z=p+w;
-      float s=min(min(pillar(z,vec3(-.14,-.55,.12),vec3(-.10,.20,.14),.085,.036),pillar(z,vec3(.03,-.55,.10),vec3(.035,.08,.12),.060,.028)),pillar(z,vec3(.17,-.55,.15),vec3(.15,-.04,.17),.052,.024));
-      float in_=1.-smoothstep(-.012,.012,s), hal=exp(-max(s,0.)*52.)*smoothstep(-.6,.25,p.y+.35);
-      e*=1.-in_; e+=(uC2*1.3+uC1*.35)*hal*(.35+.9*c.g)*1.35; k=mix(k*.55,30.*(.6+.7*c.r),in_);
+      // Columnas opacas delante del gas brillante: se ven por contraste, con el borde superior encendido por las estrellas.
+      vec3 w=(b.rgb-.5)*vec3(.20,.10,.12)+(c.rgb-.5)*vec3(.085,.06,.06); vec3 z=vec3(-p.x,p.y,-p.z)+w;
+      float s1=pillar(z,vec3(-.27,-.80,.40),vec3(-.17,.36,.42),.170,.062), s2=pillar(z,vec3(.04,-.80,.40),vec3(.045,.12,.42),.125,.046), s3=pillar(z,vec3(.28,-.80,.42),vec3(.22,-.10,.44),.115,.040);
+      float s=min(min(s1,s2),s3), in_=1.-smoothstep(-.020,.016,s), top=smoothstep(-.55,.30,p.y+(c.g-.5)*.2);
+      float front=smoothstep(.30,.46,-p.z);
+      e*=(1.-in_)*(1.-.93*front); e+=mix(uC1,uC2,.35)*exp(-dot(p.xy-vec2(.02,.06),p.xy-vec2(.02,.06))*4.5)*(1.-smoothstep(.0,.34,-p.z))*env*(.30+.35*b.g)*(1.-in_);
+      e+=(uC2*1.1+uC0*.3)*exp(-abs(s-.004)*95.)*top*(.25+1.1*c.g*c.g)*2.1; k=mix(k*.4*(1.-front),24.*(.55+.8*c.r),in_);
     }
   } else if(uMode==1){
     // Barril visto por el eje: interior azul verdoso, borde rojo.
