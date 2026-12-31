@@ -9,6 +9,9 @@ varying float vLogZ;
 #define LOGDEPTH gl_FragDepth = log2(max(vLogZ, 1e-6)) * ${(1 / Math.log2(1e14)).toFixed(8)};
 `;
 
+/** Reparto ordenado de 3 × 3: nueve desfases distintos que una media de 3 × 3 cancela por completo. */
+export const ORDER9 = /* glsl */ `float order9(vec2 p){ p=floor(p); return (3.*mod(p.x+p.y,3.)+mod(p.x+2.*p.y,3.)+.5)/9.; }`;
+
 export const NOISE = /* glsl */ `
 float hash11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float hash13(vec3 p3){ p3=fract(p3*.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }

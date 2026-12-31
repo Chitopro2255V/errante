@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Points, Scene, ShaderMaterial, Vector2, Vector3, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
 import { basisFor, radec } from '../core/frames';
-import { BLACKBODY } from '../core/glsl';
+import { BLACKBODY, ORDER9 } from '../core/glsl';
 import { FullPass } from '../core/post';
 import type { Fact, Obj } from '../core/types';
 import { PC, dist, gauss, hash, lightTime, logSmooth, rng } from '../core/units';
@@ -12,8 +12,9 @@ import { noise3D } from './noise3d';
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam,uC0,uC1,uC2; uniform vec2 uTan,uShift; uniform float uSeed,uDens,uDust,uGain,uAlpha,uTime; uniform int uMode; varying vec2 vUv;
+uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam,uC0,uC1,uC2; uniform vec2 uTan,uShift; uniform float uSeed,uDens,uDust,uGain,uAlpha,uTime,uIn; uniform int uMode; varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+${ORDER9}
 vec4 N(vec3 p){ return texture(tN,p); }
 float pillar(vec3 p,vec3 a,vec3 b,float r0,float r1){ vec3 ab=b-a; float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.); return length(p-a-ab*t)-mix(r0,r1,t); }
 // xyz = emisión, w = extinción
@@ -26,8 +27,10 @@ vec4 field(vec3 p){
     float n=a.r*.55+b.r*.32+c.a*.2; float cav=length((p-vec3(.06,.04,.24))*vec3(1.,1.2,.9)); float rim=exp(-pow((cav-.34-(b.r-.5)*.5)/.13,2.));
     float d=smoothstep(.50,.88,n+.22*rim)*smoothstep(.10,.36,cav+(c.r-.5)*.25)*env;
     float fil=pow(c.g,3.2)*2.3+.12+.55*pow(b.g,3.);
+    // Desde dentro hace falta detalle más fino y polvo más marcado, o todo se promedia en un velo liso.
+    if(uIn>.01){ vec4 h=N(q*9.5+c.rgb*.2); d*=mix(1.,.12+2.6*pow(h.g,1.6),uIn); fil*=mix(1.,.35+1.5*h.a,uIn); }
     e=uC0*d*fil*1.9; e+=uC2*rim*d*fil*1.7; e+=uC1*exp(-cav*4.2)*(.05+.95*b.g*b.g*c.g)*env*1.5; e+=mix(uC0,uC1,.35)*smoothstep(.35,.75,a.r)*env*.055;
-    float lane=smoothstep(.52,.76,b.b*.62+a.b*.42)*env; k=(lane*3.6+d*.8)*uDust;
+    float lane=smoothstep(.52,.76,b.b*.62+a.b*.42)*env; k=(lane*(3.6+6.*uIn)+d*.8)*uDust;
     if(uMode==4){
       // Columnas opacas delante del gas brillante: se ven por contraste, con el borde superior encendido por las estrellas.
       vec3 w=(b.rgb-.5)*vec3(.20,.10,.12)+(c.rgb-.5)*vec3(.085,.06,.06); vec3 z=vec3(-p.x,p.y,-p.z)+w;
@@ -70,9 +73,9 @@ vec4 field(vec3 p){
 void main(){
   vec3 rd=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)), ro=uCam; float B=dot(ro,rd), D=B*B-dot(ro,ro)+1.; if(D<0.) discard;
   D=sqrt(D); float t0=max(-B-D,0.), t1=-B+D; if(t1<=0.) discard;
-  vec3 L=vec3(0.), T=vec3(1.); float dt=(t1-t0)/float(STEPS), t=t0+dt*ign(gl_FragCoord.xy);
+  vec3 L=vec3(0.), T=vec3(1.); float dt=(t1-t0)/float(STEPS), t=t0+dt*(uIn>.4?order9(gl_FragCoord.xy):ign(gl_FragCoord.xy));
   for(int i=0;i<STEPS;i++){ vec3 p=ro+rd*t; vec4 f=field(p); vec3 a=exp(-f.w*dt*vec3(2.6,3.4,4.4)); L+=T*f.rgb*dt*(.5+.5*a); T*=a; t+=dt; if(T.g<.01) break; }
-  float m=max(L.r,max(L.g,L.b))*uGain; L*=uGain; L=pow(L,vec3(1.18)); L/=1.+m*.62; gl_FragColor=vec4(L,1.-dot(T,vec3(.3333)))*uAlpha;
+  float m=max(L.r,max(L.g,L.b))*uGain; L*=uGain; if(uIn>.01) L*=mix(1.,clamp(pow(dot(L,vec3(.4,.4,.2))/.42,1.1),.05,1.7)*.62,uIn); L=pow(L,vec3(1.18)); L/=1.+m*.62; gl_FragColor=vec4(L,1.-dot(T,vec3(.3333)))*uAlpha;
 }`;
 
 interface Neb { d: NebulaData; obj: Obj; R: number; basis: Matrix3; px: number; stars?: Points; u?: { uCam: { value: Vector3 }; uDpr: { value: number }; uA: { value: number }; uR: { value: number } } }
@@ -85,7 +88,7 @@ export class Nebulae {
   constructor(private ctx: Ctx) {
     this.pass = new FullPass(FRAG, {
       tN: { value: null }, uRot: { value: new Matrix3() }, uCam: { value: new Vector3() }, uTan: { value: new Vector2() }, uC0: { value: new Vector3() }, uC1: { value: new Vector3() }, uC2: { value: new Vector3() },
-      uSeed: { value: 0 }, uDens: { value: 1 }, uDust: { value: 0 }, uGain: { value: 1 }, uAlpha: { value: 1 }, uTime: { value: 0 }, uMode: { value: 0 },
+      uSeed: { value: 0 }, uDens: { value: 1 }, uDust: { value: 0 }, uGain: { value: 1 }, uAlpha: { value: 1 }, uTime: { value: 0 }, uIn: { value: 0 }, uMode: { value: 0 },
     }, { blend: 'premul', defines: { STEPS: Math.round(ctx.q.steps * 0.95) } });
     for (const d of [...NEBULAE, ...GLOBULARS]) this.add(d);
   }
@@ -173,13 +176,14 @@ export class Nebulae {
     this.active.length = Math.min(this.active.length, 3);
     this.active.reverse();
   }
-  render(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (grains: Scene | null) => void) {
+  render(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (grains: Scene | null, inside: number) => void) {
     const { rig, renderer, dpr } = this.ctx;
     for (const n of this.active) {
       rig.relObj(n.obj, v1);
       const a = logSmooth(5 * dpr, 26 * dpr, n.px) * (0.16 + 0.84 * logSmooth(0.06, 0.9, v1.length() / n.R));
       if (a < 0.004) continue;
       const { d } = n;
+      const inside = 1 - logSmooth(0.55, 1.15, v1.length() / n.R);
       const u = this.pass.mat.uniforms;
       const inv = M.copy(n.basis).transpose();
       u.tN.value = noise3D(renderer);
@@ -195,9 +199,9 @@ export class Nebulae {
       const t = Math.tan((cam.fov * Math.PI) / 360);
       u.uTan.value.set(t * cam.aspect, t);
       u.uC0.value.set(...d.c0); u.uC1.value.set(...d.c1); u.uC2.value.set(...d.c2);
-      u.uSeed.value = (hash(d.id) % 97) * 0.113; u.uDens.value = d.dens ?? 1; u.uDust.value = d.dust ?? 0; u.uGain.value = d.gain ?? 1; u.uAlpha.value = a; u.uMode.value = d.mode;
+      u.uSeed.value = (hash(d.id) % 97) * 0.113; u.uDens.value = d.dens ?? 1; u.uDust.value = d.dust ?? 0; u.uGain.value = d.gain ?? 1; u.uAlpha.value = a; u.uMode.value = d.mode; u.uIn.value = inside;
       this.pass.render(renderer, target);
-      compose(n.stars?.visible ? this.scene : null);
+      compose(n.stars?.visible ? this.scene : null, inside);
       if (n.stars) n.stars.visible = false;
     }
   }

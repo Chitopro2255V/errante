@@ -65,6 +65,30 @@ float ringShadow(vec3 p){
   if(uRingOn<.5||t<=0.||r<0.||r>1.) return 1.;
   return 1.-.86*textureLod(tRing,vec2(r,.5),clamp(max(lod,2.),0.,8.)).a;
 }
+// Muy de cerca cada punto del mapa ocupa muchos píxeles: filtro bicúbico, para que no se vean cuadros.
+vec4 cub(float v){ vec4 n=vec4(1.,2.,3.,4.)-v, s=n*n*n; float x=s.x, y=s.y-4.*s.x, z=s.z-4.*s.y+6.*s.x; return vec4(x,y,z,6.-x-y-z)/6.; }
+float texels(sampler2D t,vec2 dx,vec2 dy){ vec2 z=vec2(textureSize(t,0)); return max(length(dx*z),length(dy*z)); }
+vec4 big(sampler2D t,vec2 uv,vec2 dx,vec2 dy){
+  float px=texels(t,dx,dy); if(px>.7) return textureGrad(t,uv,dx,dy);
+  vec2 z=vec2(textureSize(t,0)), p=uv*z-.5, f=fract(p); p-=f; vec4 X=cub(f.x), Y=cub(f.y), s=vec4(X.xz+X.yw,Y.xz+Y.yw);
+  vec4 o=(p.xxyy+vec2(-.5,1.5).xyxy+vec4(X.yw,Y.yw)/s)/z.xxyy; float sx=s.x/(s.x+s.y), sy=s.z/(s.z+s.w);
+  vec4 b=mix(mix(textureLod(t,o.yw,0.),textureLod(t,o.xw,0.),sx),mix(textureLod(t,o.yz,0.),textureLod(t,o.xz,0.),sx),sy);
+  return px>.35?mix(b,textureGrad(t,uv,dx,dy),smoothstep(.35,.7,px)):b;
+}
+#if CRATERS > 0
+// Cráteres menores que la resolución del mapa: uno por celda, con cuenco, borde levantado y la pendiente exacta para la luz.
+vec3 pits(vec3 p,float k,float px){
+  vec3 q=p*k, c=floor(q), h=hash33(c+.5); float R=mix(.13,.48,h.x*h.x); vec3 d=q-c-(vec3(R)+(1.-2.*R)*hash33(c+17.)); float l=length(d), x=l/R;
+  if(x>=1.||h.y>.78) return vec3(0.);
+  float g=x<.62?4.2*x:mix(2.6,-1.5,smoothstep(.62,.80,x))*(1.-smoothstep(.80,1.,x));
+  return d/max(l,1e-4)*g*mix(.35,1.,h.z)*(1.-smoothstep(.12,.45,px*k));
+}
+vec3 ground(vec3 p,vec3 E,vec3 U,float px){
+  vec3 g=pits(p,250.,px)+pits(FR*p,610.,px)*.9+pits(FR*FR*p,1450.,px)*.8+pits(FR*FR*FR*p,3400.,px)*.7;
+  const float e=.00022; float a=fbm(p*330.), b=fbm((p+E*e)*330.), c=fbm((p+U*e)*330.);
+  return g*float(CRATERS)*.1+(E*(b-a)+U*(c-a))*4.5;
+}
+#endif
 vec2 llUv(vec3 d){ return vec2(atan(-d.z,d.x)*.15915494+.5, asin(clamp(d.y,-1.,1.))*.31830989+.5); }
 
 void main(){
@@ -76,21 +100,25 @@ void main(){
   float mu0g=dot(Ng,S), muV=max(dot(Ng,V),0.);
   float shade=ringShadow(vP)*(uEcl>.5?eclipse(vP):1.);
   vec3 col;
+  // Cuánto se ha agotado la resolución del mapa: a partir de ahí, el detalle lo pone un ruido fractal que además rompe los contornos.
+  float mag=clamp(-log2(max(texels(tMap,dx,dy),1e-4)*1.4)/3.,0.,1.); vec2 uv=vUv;
+  if(mag>0.) uv+=(vec2(fbm(vP*230.),fbm(vP*230.+7.3))-.47)*vec2(1./2048.,1./1024.)*WARP*mag;
 
 #ifdef EARTH
-  vec3 day=texture2D(tMap,vUv).rgb;
-  float water=texture2D(tWater,vUv).r;
+  vec3 day=big(tMap,uv,dx,dy).rgb;
+  float water=big(tWater,uv,dx,dy).r;
+  if(mag>0.){ water=mix(water,smoothstep(.3,.7,water),mag); day*=1.+((fbm(vP*700.)-.47)*.75+(fbm3(vP*4200.)-.44)*.4)*mag*(1.-water*.8); }
   // Relieve a partir del modelo de elevación.
   vec2 e=vec2(1./4096.,1./2048.);
-  float hx=texture2D(tHeight,vUv+vec2(e.x,0.)).r-texture2D(tHeight,vUv-vec2(e.x,0.)).r;
-  float hy=texture2D(tHeight,vUv+vec2(0.,e.y)).r-texture2D(tHeight,vUv-vec2(0.,e.y)).r;
+  float hx=big(tHeight,uv+vec2(e.x,0.),dx,dy).r-big(tHeight,uv-vec2(e.x,0.),dx,dy).r;
+  float hy=big(tHeight,uv+vec2(0.,e.y),dx,dy).r-big(tHeight,uv-vec2(0.,e.y),dx,dy).r;
   vec3 N=normalize(Ng-(E*hx/max(.2,sqrt(1.-Ng.y*Ng.y))+Nn*hy)*uRelief*(1.-water));
   float mu0=dot(N,S);
   vec3 T=exp(-sunDepth(0.,mu0g));
   vec3 direct=T*shade*2.5;
-  // Tierra: algo más de contraste y saturación, como en la fotografía orbital.
+  // Bosques con algo más de color; los desiertos, más claros y pálidos, como en las fotografías orbitales.
   float lum=dot(day,vec3(.2126,.7152,.0722));
-  vec3 land=max(mix(vec3(lum),day,1.22),0.)*1.32;
+  float dry=smoothstep(.10,.34,lum); vec3 land=max(mix(vec3(lum),day,mix(1.2,.74,dry)),0.)*mix(1.34,1.12,dry);
   vec3 deep=vec3(.0035,.0155,.052)+max(day-vec3(.0,.004,.02),0.)*.55;
   vec3 alb=mix(land,deep,water);
   vec3 sky=vec3(.16,.30,.62)*smoothstep(-.16,.5,mu0g)*.13;
@@ -102,17 +130,18 @@ void main(){
   col+=water*direct*D*F*vis*max(mu0g,0.)*.62;
   // Nubes con paralaje, sombra propia y sombra sobre el suelo.
   float hc=.0032; vec3 pc=normalize(vP+V*hc/max(muV,.16));
-  vec2 cuv=llUv(pc)+vec2(uCloudShift,0.);
-  float c=textureGrad(tClouds,cuv,dx,dy).r;
-  float cs=textureGrad(tClouds,llUv(normalize(pc+S*.0042/max(mu0g,.18)))+vec2(uCloudShift,0.),dx,dy).r;
-  float csh=textureGrad(tClouds,llUv(normalize(vP+S*hc*1.25/max(mu0g,.16)))+vec2(uCloudShift,0.),dx*1.5,dy*1.5).r;
-  if(uDetail>.01){ float n=fbm(pc*210.)-.47; c+=n*uDetail*smoothstep(.03,.4,c)*(1.-c)*1.1; }
+  vec2 cw=vec2(uCloudShift,0.); if(mag>0.) cw+=(vec2(fbm(pc*170.+3.),fbm(pc*170.+11.))-.47)*vec2(1./2048.,1./1024.)*4.5*mag;
+  vec2 cuv=llUv(pc)+cw;
+  float c=big(tClouds,cuv,dx,dy).r;
+  float cs=big(tClouds,llUv(normalize(pc+S*.0042/max(mu0g,.18)))+cw,dx,dy).r;
+  float csh=big(tClouds,llUv(normalize(vP+S*hc*1.25/max(mu0g,.16)))+cw,dx*1.5,dy*1.5).r;
+  if(uDetail>.01){ float n=fbm(pc*210.)-.47+(mag>0.?(fbm(pc*1500.)-.47)*.6*mag:0.); c+=n*uDetail*smoothstep(.03,.4,c)*(1.-c)*1.25; }
   float cov=smoothstep(.055,.82,c); cov=pow(cov,.86);
   float shadow=smoothstep(.1,.85,csh);
   col*=1.-.72*shadow*smoothstep(-.02,.15,mu0g);
-  float self=clamp(1.-(cs-c)*1.5,.42,1.25);
+  float self=clamp(1.-(cs-c)*2.3,.36,1.22)*mix(.70,1.,smoothstep(.25,.95,c));
   vec3 cloudT=exp(-sunDepth(hc,mu0g)*.8);
-  vec3 cc=cloudT*shade*2.35*(max(mu0g,0.)*.56+.05*smoothstep(-.08,.2,mu0g))*self+sky*1.6;
+  vec3 cc=cloudT*shade*1.95*(max(mu0g,0.)*.56+.05*smoothstep(-.08,.2,mu0g))*self+sky*1.6;
   col=mix(col,cc,cov*.97);
   // Luces de las ciudades.
   float night=1.-smoothstep(-.16,.03,mu0g);
@@ -121,16 +150,19 @@ void main(){
   col+=city*night*(1.-cov*.86)*uNightGlow;
   col+=vec3(.0009,.0015,.0034)*night;
 #else
-  vec3 map=texture2D(tMap,vUv).rgb;
+  vec3 map=big(tMap,uv,dx,dy).rgb;
   vec3 N=Ng;
-  if(uHasNormal>.5){ vec3 n=texture2D(tNormal,vUv).xyz*2.-1.; N=normalize(E*n.x*uRelief+Nn*n.y*uRelief+Ng*n.z); }
+  if(uHasNormal>.5){ vec3 n=big(tNormal,uv,dx,dy).xyz*2.-1.; N=normalize(E*n.x*uRelief+Nn*n.y*uRelief+Ng*n.z); }
   else if(uRelief>0.){
     // Sin modelo de elevación: relieve aproximado a partir del brillo del mapa.
     vec2 e=max(fwidth(vUv)*.75,vec2(1./2048.)); e=min(e,vec2(.004));
-    float hx=dot(textureGrad(tMap,vUv+vec2(e.x,0.),dx,dy).rgb-textureGrad(tMap,vUv-vec2(e.x,0.),dx,dy).rgb,vec3(.333));
-    float hy=dot(textureGrad(tMap,vUv+vec2(0.,e.y),dx,dy).rgb-textureGrad(tMap,vUv-vec2(0.,e.y),dx,dy).rgb,vec3(.333));
+    float hx=dot(big(tMap,uv+vec2(e.x,0.),dx,dy).rgb-big(tMap,uv-vec2(e.x,0.),dx,dy).rgb,vec3(.333));
+    float hy=dot(big(tMap,uv+vec2(0.,e.y),dx,dy).rgb-big(tMap,uv-vec2(0.,e.y),dx,dy).rgb,vec3(.333));
     N=normalize(Ng-(E*hx+Nn*hy)*uRelief);
   }
+  #if CRATERS > 0
+    if(mag>0.){ vec3 g=ground(vP,E,Nn,length(fwidth(vP))); N=normalize(N-(g-Ng*dot(g,Ng))*.55*mag); }
+  #endif
   float mu0=dot(N,S);
   #ifdef GAS
     // Las bandas se leen mejor con más contraste que el del mosaico original.
@@ -153,7 +185,7 @@ void main(){
     // Regolito: mezcla de Lambert y Lommel-Seeliger, que evita el oscurecimiento hacia el borde.
     float ls=max(mu0,0.)/(max(mu0,0.)+muV+.05)*2.;
     float lit=mix(max(mu0,0.),ls*.62,.42)*smoothstep(-.02,.02,mu0g);
-    if(uDetail>.01){ float n=fbm(vP*140.)-.47; alb*=1.+n*.35*uDetail; lit*=1.+(fbm(vP*420.)-.47)*.35*uDetail; }
+    if(uDetail>.01){ float n=fbm(vP*140.)-.47; alb*=1.+n*.35*uDetail; lit*=1.+(fbm(vP*420.)-.47)*.35*uDetail; if(mag>0.) lit*=1.+(fbm(vP*2600.)-.47)*.5*mag; }
     vec3 T=vec3(1.);
     #ifdef ATMO
       T=exp(-sunDepth(0.,mu0g)*.7);
@@ -285,9 +317,11 @@ export class PlanetView {
       uHot: { value: new Vector3(1, 0.25, 0.05) }, uNightGlow: { value: 1 }, uRing: { value: new Vector3(0, 1, 0) as unknown as { x: number; y: number } }, uRingOn: { value: 0 }, uOcc: { value: this.occ }, uEcl: { value: 0 },
       ...atmo,
     };
-    const defines: Record<string, unknown> = {};
+    const defines: Record<string, unknown> = { WARP: look.style === 'earth' ? '2.2' : '1.2' };
     if (look.style === 'earth') defines.EARTH = 1;
     if (look.style === 'gas' || look.style === 'cloud') defines.GAS = 1;
+    // Densidad de cráteres pequeños (0…10): menos con atmósfera y casi ninguno en las superficies jóvenes de hielo o lava.
+    defines.CRATERS = look.style === 'earth' || defines.GAS ? 0 : ['io', 'europa', 'titan', 'triton', 'enceladus'].includes(look.tex) ? 1 : look.atmo ? 5 : 10;
     if (look.atmo) defines.ATMO = 1;
     const mat = new ShaderMaterial({ vertexShader: PLANET_VERT, fragmentShader: PLANET_FRAG, uniforms: this.u, defines, side: FrontSide });
     this.hi = new Mesh(sphereHi, mat);

@@ -173,7 +173,7 @@ export class Engine {
     };
     const vol = direct ? target : post.vol;
     this.cosmos.renderVolumes(vol, cam, (g, inside) => compose(g.view!.pts.visible ? g.view!.scene : null, inside));
-    this.nebulae.render(vol, cam, (g) => compose(g));
+    this.nebulae.render(vol, cam, compose);
     r.setRenderTarget(target);
     r.render(this.stars.scene, cam);
     if (this.swarm.scene.visible) r.render(this.swarm.scene, cam);

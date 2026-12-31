@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, HalfFloatType, LinearFilter, Matrix3, Matrix4, Points, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type Data3DTexture, type PerspectiveCamera, type WebGLRenderer } from 'three';
-import { NOISE } from '../core/glsl';
+import { ORDER9, NOISE } from '../core/glsl';
 import { FullPass } from '../core/post';
 import { clamp, gauss, rng } from '../core/units';
 import { noise3D } from './noise3d';
@@ -113,7 +113,9 @@ void main(){
     lane=ov*1.2+.8*exp(-pow((da-.09)/.03,2.)); hiiW=arm; fall=1.; barIn=1.; edge=1.; n3*=1.4;
   } else if(uKind==2){
     vec2 c=vec2(n1,n2)*.5; float d=length(q*vec2(1.,1.35)+c*.5);
-    old=exp(-d/.30)*(.7+n1*1.3); arm=smoothstep(.02,.38,n1+n2*.7+.13)*exp(-d/.42)*1.6; lane=smoothstep(.05,.3,n2+.05); hiiW=arm*1.2; fall=exp(-d/.36); barIn=1.;
+    // Disco suave de estrellas viejas; las jóvenes, en manchas de varios tamaños, sin brazos.
+    float pat=smoothstep(-.02,.34,n1*.8+n2*.9+.02), sup=smoothstep(.10,.36,n2+n3*.6);
+    old=exp(-d/.30)*(.85+n1*.7+n3*.3); arm=(.16+pat*.62+sup*.75)*exp(-d/.44); lane=smoothstep(.04,.30,-n1*.5+n2*.8+n3*.5); hiiW=(pat*.5+sup*1.1)*exp(-d/.8); fall=exp(-d/.36); barIn=1.;
   } else if(uArms>.5){
     float ph=uArms*sh+n1*(2.2+3.6*uFloc)+n2*uFloc*3.2, c=.5+.5*cos(ph);
     float sharp=mix(3.6,1.5,uFloc)*mix(1.,.75,smoothstep(.4,1.,r));
@@ -158,6 +160,7 @@ precision highp sampler3D;
 uniform sampler2D tMap; uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam; uniform vec2 uTan,uShift; uniform float uGain,uHz,uBulge,uBulgeR,uBulgeQ,uBar,uBarA,uQ,uAlpha,uSeed,uOut,uSpin,uDet; uniform int uKind; uniform vec3 uCore;
 varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+${ORDER9}
 float s2(float x){ float e=exp(-abs(x)*2.); return 4.*e/((1.+e)*(1.+e)); }
 void main(){
   vec3 rd=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)), ro=uCam;
@@ -166,7 +169,7 @@ void main(){
   vec3 o=ro/ax, d=rd/ax; float A=dot(d,d), B=dot(o,d), C=dot(o,o)-1., D=B*B-A*C;
   if(D<0.) discard;
   D=sqrt(D); float t0=max((-B-D)/A,0.), t1=(-B+D)/A; if(t1<=t0) discard;
-  float j=ign(gl_FragCoord.xy);
+  float j=uDet>.4?order9(gl_FragCoord.xy):ign(gl_FragCoord.xy);
   // Muestreo equiangular: los pasos se aprietan donde el rayo cruza el disco, que es finísimo, y así el polvo sale nítido.
   float tp=uKind==1?-dot(ro,rd):abs(rd.y)>1e-4?-ro.y/rd.y:t1, w=uKind==1?uBulgeR*1.6:clamp(uHz*3.2/max(abs(rd.y),1e-4),.02,1.5);
   if(uKind!=1&&(tp<t0||tp>t1)) { tp=ro.y*rd.y>0.?t0:t1; w=max(w,.12); }
@@ -187,7 +190,11 @@ void main(){
     float env=1.-smoothstep(.45,1.,length(p/ax)); bl*=env*env;
     e+=bc*bl*(uKind==1?1.5:2.9);
     if(uKind!=1 && r<1.2){
-      vec4 m=texture2D(tMap,vec2(p.x,p.z)/2.4+.5);
+      vec2 at=p.xz; float thin=1., patch3=1.;
+      // Irregulares: el disco es grueso, así que cada altura lleva su propio dibujo; si no, las manchas se estiran en columnas.
+      if(uKind==2){ vec4 k3=texture(tN,p*2.1+uSeed*.07), k4=texture(tN,p*6.3+.2); float up=clamp(abs(p.y)/uHz,0.,1.6);
+        at+=((k3.rb-.5)*.55+(k4.rb-.5)*.20)*up; thin=.55; patch3=.30+1.55*smoothstep(.30,.72,k4.a*.6+k3.g*.5); }
+      vec4 m=texture2D(tMap,at/2.4+.5);
       vec3 q=p*vec3(3.1,3.1,3.1)+uSeed*.13;
       float n=texture(tN,q*1.7).r, n2=texture(tN,q*5.3+.3).a;
       float warp=(n-.5)*uHz*1.1; float y=p.y+warp;
@@ -195,9 +202,11 @@ void main(){
       // Cerca, las nubes de estrellas y de gas ganan un detalle que desde fuera no se resuelve.
       vec4 h1=vec4(.5), h2=vec4(.5); float cloud=1., glow=1.;
       if(uDet>.01){ h1=texture(tN,q*8.5+n*.25); h2=texture(tN,q*29.+h1.r*.3);
+        // Donde el paso es más largo que el detalle, este se apaga: si no, aparecen franjas.
+        h1=mix(vec4(.5),h1,1.-.75*smoothstep(.006,.03,dt)); h2=mix(vec4(.5),h2,1.-smoothstep(.0012,.008,dt));
         cloud=mix(1.,.10+2.9*smoothstep(.42,.78,h1.r*.55+h2.r*.3+h1.b*.25)*(.45+1.1*h2.g),uDet); glow=mix(1.,.05+7.*pow(h1.b,2.2)*pow(h2.g,1.4),uDet); }
       e+=vec3(1.,.84,.67)*m.r*s2(y/(uHz*flare*1.45))*2.1;
-      e+=mix(vec3(.27,.50,1.),vec3(.68,.84,1.),clamp(m.g*.9,0.,1.))*m.g*s2(y/(uHz*flare*.62))*(.45+n2*1.15)*9.5*cloud;
+      e+=mix(vec3(.27,.50,1.),vec3(.68,.84,1.),clamp(m.g*.9,0.,1.))*m.g*s2(y/(uHz*flare*.62*thin))*(.45+n2*1.15)*9.5*cloud*patch3;
       e+=vec3(1.,.20,.36)*(m.b+uDet*m.g*.045)*s2(y/(uHz*.55))*24.*glow;
       float dd=m.a*s2(y/(uHz*flare*.40))*(.35+1.35*smoothstep(.25,.75,n*.55+n2*.5));
       // Desde dentro, el polvo se deshilacha en filamentos.

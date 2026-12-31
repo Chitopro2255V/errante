@@ -50,6 +50,7 @@ TypeScript, three.js y shaders propios, sin framework ni servidor: es un sitio e
 - Las posiciones se guardan en kilómetros con doble precisión y la cámara está siempre en el origen, así que la misma escena sirve para 400 km y para 93,000 millones de años luz.
 - Los vuelos siguen la trayectoria óptima de zoom y desplazamiento de van Wijk y Nuij.
 - La imagen se calcula en HDR, con destello y mapeo de tonos neutro.
+- Cuando un mapa se queda sin resolución, los planetas pasan a filtro bicúbico y el detalle restante es procedimental.
 
 ```
 src/core     cámara, vuelo, reloj, efemérides, post-proceso

@@ -55,12 +55,12 @@ export const GALAXIES: GalaxyData[] = [
   {
     id: 'gran-nube-de-magallanes', name: 'Gran Nube de Magallanes', alias: 'LMC Large Magellanic Cloud', at: [80.894, -69.756, 0.0496, 5.2], hubble: 'SBm', tagline: 'Galaxia satélite de la Vía Láctea',
     body: ['Visible sin telescopio desde el hemisferio sur. En 1987 estalló en ella la supernova más cercana en casi cuatro siglos, SN 1987A, y sus neutrinos se detectaron en la Tierra horas antes que la luz.', 'Contiene la nebulosa de la Tarántula: puesta en el lugar de la de Orión, proyectaría sombras en la Tierra.'],
-    look: { kind: 2, bar: 0.34, barAngle: 0.4, rd: 0.33, hz: 0.045, bulge: 0.12, bulgeR: 0.09, young: 1.3, hii: 1.6, dust: 0.5, seed: 12 }, related: ['nebulosa-tarantula', 'pequena-nube-de-magallanes', 'via-lactea'], prio: 78,
+    look: { kind: 2, bar: 0.34, barAngle: 0.4, rd: 0.33, hz: 0.045, bulge: 0.12, bulgeR: 0.09, young: 1.3, hii: 1.6, dust: 0.6, gain: 0.8, seed: 12 }, related: ['nebulosa-tarantula', 'pequena-nube-de-magallanes', 'via-lactea'], prio: 78,
   },
   {
     id: 'pequena-nube-de-magallanes', key: 'NGC0292', name: 'Pequeña Nube de Magallanes', alias: 'SMC NGC 292', tagline: 'Satélite de la Vía Láctea, deformada por las mareas',
     body: ['Al estudiar aquí las estrellas cefeidas, Henrietta Swan Leavitt descubrió en 1912 la relación entre su periodo y su brillo. Esa regla permitió medir por primera vez la distancia a otras galaxias.'],
-    look: { kind: 2, bar: 0.2, rd: 0.3, hz: 0.09, bulge: 0.05, young: 1.1, hii: 0.9, dust: 0.3, seed: 22 }, related: ['gran-nube-de-magallanes', 'via-lactea'], prio: 70,
+    look: { kind: 2, bar: 0.2, rd: 0.3, hz: 0.09, bulge: 0.05, young: 1.1, hii: 0.9, dust: 0.3, gain: 0.36, seed: 22 }, related: ['gran-nube-de-magallanes', 'via-lactea'], prio: 70,
   },
   { id: 'm32', key: 'NGC0221', name: 'M32', tagline: 'Elíptica enana y compacta junto a Andrómeda', body: ['Podría ser el núcleo desnudo de una galaxia mayor, a la que Andrómeda arrancó las capas externas hace unos 2,000 millones de años.'], related: ['andromeda'], prio: 45 },
   { id: 'm110', key: 'NGC0205', name: 'M110', tagline: 'Satélite de Andrómeda', body: ['Es una elíptica enana con algo de polvo y estrellas jóvenes en el centro, algo raro en galaxias de su tipo.'], related: ['andromeda'], prio: 44 },

@@ -24,7 +24,7 @@ export function about(): HTMLDialogElement {
     h('p', {}, 'El mirador se queda junto al Sol, desde donde las figuras se ven como en la Tierra. Arrastra para girar, acércate con la rueda y pulsa una para conocer su historia. «Verla de lado» enseña lo lejos que están sus estrellas unas de otras.'),
     h('h3', {}, 'Qué es real y qué no'),
     h('p', {}, 'Son reales, tomadas de catálogos: la posición de los planetas y sus lunas grandes en cada fecha, 109,606 estrellas con su distancia y color, 3,803 sistemas con planetas, 10,182 galaxias con su distancia, tamaño e inclinación, los púlsares y los cúmulos.'),
-    h('p', {}, 'Son interpretaciones: la superficie de los exoplanetas, la forma del gas en las nebulosas, el detalle fino de brazos y polvo en las galaxias, y la red de filamentos más allá de las galaxias catalogadas. Cada ficha lo indica al final.'),
+    h('p', {}, 'Son interpretaciones: la superficie de los exoplanetas, el detalle que aparece al acercarse mucho a un planeta, como los cráteres más pequeños, la forma del gas en las nebulosas, el detalle fino de brazos y polvo en las galaxias, y la red de filamentos más allá de las galaxias catalogadas. Cada ficha lo indica al final.'),
     h('p', {}, 'Los agujeros negros se dibujan siguiendo cada rayo de luz por el espacio curvo de Schwarzschild. Los planetas y las estrellas aparecen ampliados a lo lejos; puedes quitarlo en «Qué se muestra».'),
     h('h3', {}, 'Fuentes'),
     h('ul', { class: 'fuentes' },
