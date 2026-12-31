@@ -47,9 +47,9 @@ export class StarField {
   constructor(private ctx: Ctx) {
     this.sky = new FullPass(
       /* glsl */ `
-      uniform sampler2D tSky; uniform mat3 uView; uniform vec2 uTan; uniform float uI,uDim; uniform vec3 uGC,uGR,uGN; varying vec2 vUv;
+      uniform sampler2D tSky; uniform mat3 uView; uniform vec2 uTan,uShift; uniform float uI,uDim; uniform vec3 uGC,uGR,uGN; varying vec2 vUv;
       void main(){
-        vec3 rd=normalize(uView*vec3((vUv*2.-1.)*uTan,-1.));
+        vec3 rd=normalize(uView*vec3((vUv*2.-1.+uShift)*uTan,-1.));
         float x=dot(rd,uGC), y=dot(rd,uGR), z=dot(rd,uGN);
         vec2 t=vec2(.5-atan(y,x)*.15915494,asin(clamp(z,-1.,1.))*.31830989+.5);
         vec3 c=textureLod(tSky,t,0.).rgb;
@@ -190,6 +190,10 @@ export class StarField {
     this.skyI = 1 - logSmooth(140 * PC, 1500 * PC, D);
   }
   skyI = 1;
+  /** ¿Se distinguen las estrellas del catálogo? */
+  get visible() {
+    return this.u.uDim.value > 0.12 && this.count > 0;
+  }
 
   /** Panorama de la Vía Láctea visto desde el entorno solar (ESA/Gaia). */
   renderSky(target: WebGLRenderTarget | null, cam: PerspectiveCamera = this.ctx.rig.cam) {

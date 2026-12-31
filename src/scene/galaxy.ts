@@ -143,12 +143,12 @@ void main(){
 
 const VOL_FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler2D tMap; uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam; uniform vec2 uTan; uniform float uGain,uHz,uBulge,uBulgeR,uBulgeQ,uBar,uBarA,uQ,uAlpha,uSeed,uOut,uSpin,uDet; uniform int uKind; uniform vec3 uCore;
+uniform sampler2D tMap; uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam; uniform vec2 uTan,uShift; uniform float uGain,uHz,uBulge,uBulgeR,uBulgeQ,uBar,uBarA,uQ,uAlpha,uSeed,uOut,uSpin,uDet; uniform int uKind; uniform vec3 uCore;
 varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float s2(float x){ float e=exp(-abs(x)*2.); return 4.*e/((1.+e)*(1.+e)); }
 void main(){
-  vec3 rd=normalize(uRot*vec3((vUv*2.-1.)*uTan,-1.)), ro=uCam;
+  vec3 rd=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)), ro=uCam;
   // Volumen envolvente: elipsoide.
   vec3 ax=uKind==1?vec3(1.1,1.1*uQ,1.1):vec3(1.16,uOut>0.?.75:max(uHz*9.,uBulgeR*3.4),1.16);
   vec3 o=ro/ax, d=rd/ax; float A=dot(d,d), B=dot(o,d), C=dot(o,o)-1., D=B*B-A*C;

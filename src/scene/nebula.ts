@@ -11,7 +11,7 @@ import { noise3D } from './noise3d';
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam,uC0,uC1,uC2; uniform vec2 uTan; uniform float uSeed,uDens,uDust,uGain,uAlpha,uTime; uniform int uMode; varying vec2 vUv;
+uniform sampler3D tN; uniform mat3 uRot; uniform vec3 uCam,uC0,uC1,uC2; uniform vec2 uTan,uShift; uniform float uSeed,uDens,uDust,uGain,uAlpha,uTime; uniform int uMode; varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 vec4 N(vec3 p){ return texture(tN,p); }
 float pillar(vec3 p,vec3 a,vec3 b,float r0,float r1){ vec3 ab=b-a; float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.); return length(p-a-ab*t)-mix(r0,r1,t); }
@@ -61,7 +61,7 @@ vec4 field(vec3 p){
   return vec4(e*uDens,k*uDens);
 }
 void main(){
-  vec3 rd=normalize(uRot*vec3((vUv*2.-1.)*uTan,-1.)), ro=uCam; float B=dot(ro,rd), D=B*B-dot(ro,ro)+1.; if(D<0.) discard;
+  vec3 rd=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)), ro=uCam; float B=dot(ro,rd), D=B*B-dot(ro,ro)+1.; if(D<0.) discard;
   D=sqrt(D); float t0=max(-B-D,0.), t1=-B+D; if(t1<=0.) discard;
   vec3 L=vec3(0.), T=vec3(1.); float dt=(t1-t0)/float(STEPS), t=t0+dt*ign(gl_FragCoord.xy);
   for(int i=0;i<STEPS;i++){ vec3 p=ro+rd*t; vec4 f=field(p); vec3 a=exp(-f.w*dt*vec3(2.6,3.4,4.4)); L+=T*f.rgb*dt*(.5+.5*a); T*=a; t+=dt; if(T.g<.01) break; }

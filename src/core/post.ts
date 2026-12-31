@@ -9,11 +9,15 @@ tri.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1
 tri.setAttribute('uv', new Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
 const ortho = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+/** Desplazamiento del centro de la vista (NDC), compartido por todos los pases que trazan rayos. */
+export const VIEW_SHIFT = { value: new Vector2() };
+
 /** Pase a pantalla completa. */
 export class FullPass {
   readonly scene = new Scene();
   readonly mat: ShaderMaterial;
   constructor(fragmentShader: string, uniforms: Record<string, IUniform>, opts: { blend?: 'add' | 'premul'; defines?: Record<string, unknown> } = {}) {
+    if (fragmentShader.includes('uShift')) uniforms.uShift = VIEW_SHIFT;
     this.mat = new ShaderMaterial({
       vertexShader: FULLSCREEN_VERT, fragmentShader, uniforms, defines: opts.defines ?? {}, depthTest: false, depthWrite: false, toneMapped: false,
       blending: opts.blend ? CustomBlending : NoBlending, transparent: !!opts.blend, premultipliedAlpha: true,

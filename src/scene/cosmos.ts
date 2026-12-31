@@ -392,6 +392,7 @@ export class Cosmos {
     // Desde dentro de la Vía Láctea solo se insinúan; al salir ganan presencia.
     this.qu.uI.value = opt.deepsky ? 0.1 + 0.9 * out : out;
     this.qu.uI.value *= 1 - logSmooth(700 * MPC, 2600 * MPC, w);
+    this.presence = this.qu.uI.value;
     if (this.quads) this.quads.visible = this.qu.uI.value > 0.01;
 
     const wm = w / MPC;
@@ -468,6 +469,8 @@ export class Cosmos {
     }
     this.trim();
   }
+  /** Cuánto se ven las galaxias del catálogo (0…1). */
+  presence = 0;
   get hasVolumes() {
     return this.active.length > 0;
   }

@@ -299,7 +299,7 @@ export class SolarSystem {
       u.view.u.uEcl.value = 1;
     }
   }
-  get(id: string) {
-    return this.byId.get(id)?.obj;
+  get(id: string): Obj | undefined {
+    return this.byId.get(id)?.obj ?? this.objs.find((o) => o.id === id);
   }
 }

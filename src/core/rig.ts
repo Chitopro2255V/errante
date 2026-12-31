@@ -1,6 +1,7 @@
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { ECL_NORTH, GAL_NORTH, SGAL_NORTH } from './frames';
 import { ZoomPath, type PathPoint } from './flight';
+import { VIEW_SHIFT } from './post';
 import type { Obj } from './types';
 import { AU, KPC, LY, MPC, PC, clamp } from './units';
 
@@ -53,18 +54,36 @@ export class Rig {
   /** Píxeles por radián en el centro de la vista. */
   px = 1000;
   onArrive?: (o: Obj) => void;
+  /** Dónde cae el centro de la vista (NDC): deja sitio a la ficha sin tapar el objeto. */
+  readonly shift = { x: 0, y: 0 };
+  readonly shiftGoal = { x: 0, y: 0 };
 
   resize(w: number, h: number) {
     const portrait = clamp(h / w - 1, 0, 1);
     this.cam.fov = 42 + portrait * 18;
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
+    this.cam.projectionMatrix.elements[8] = NaN;
     // Plano lejano en el infinito: ninguna capa se recorta.
     const e = this.cam.projectionMatrix.elements;
     e[10] = -1;
     e[14] = -2e-3;
-    this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
+    this.applyShift();
     this.px = h / 2 / Math.tan((this.cam.fov * Math.PI) / 360);
+  }
+
+  private applyShift() {
+    const e = this.cam.projectionMatrix.elements;
+    if (e[8] === -this.shift.x && e[9] === -this.shift.y) return;
+    e[8] = -this.shift.x;
+    e[9] = -this.shift.y;
+    this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
+    VIEW_SHIFT.value.set(e[8], e[9]);
+  }
+  /** Rayo unitario que pasa por un píxel CSS. */
+  ray(x: number, y: number, w: number, h: number, out: Vector3) {
+    const t = Math.tan((this.cam.fov * Math.PI) / 360);
+    return out.set(((2 * x) / w - 1 - this.shift.x) * t * (w / h), (1 - (2 * y) / h - this.shift.y) * t, -1).normalize().applyQuaternion(this.cam.quaternion);
   }
 
   minDist(o = this.focus) {
@@ -259,6 +278,10 @@ export class Rig {
       this.lookPitch *= k;
       if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 1e-4) (this.lookYaw = this.lookPitch = 0), (this.lookReset = false);
     }
+    const ks = 1 - Math.exp(-dt * 3.6);
+    this.shift.x += (this.shiftGoal.x - this.shift.x) * ks;
+    this.shift.y += (this.shiftGoal.y - this.shift.y) * ks;
+    this.applyShift();
     this.offset.set(0, 0, this.dist).applyQuaternion(this.q);
     this.cam.quaternion.copy(this.q);
     if (this.lookYaw || this.lookPitch) this.cam.quaternion.multiply(qa.setFromAxisAngle(Y, this.lookYaw)).multiply(qa.setFromAxisAngle(X, this.lookPitch));
@@ -272,8 +295,8 @@ export class Rig {
     const z = -v1.z;
     if (z <= 0) return -1;
     const k = h / 2 / Math.tan((this.cam.fov * Math.PI) / 360);
-    out.x = w / 2 + (v1.x / z) * k;
-    out.y = h / 2 - (v1.y / z) * k;
+    out.x = (w / 2) * (1 + this.shift.x) + (v1.x / z) * k;
+    out.y = (h / 2) * (1 - this.shift.y) - (v1.y / z) * k;
     return z;
   }
 }

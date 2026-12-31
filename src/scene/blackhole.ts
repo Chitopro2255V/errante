@@ -1,7 +1,7 @@
 import { Color, HalfFloatType, LinearFilter, Matrix3, PerspectiveCamera, Quaternion, RGBAFormat, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import { radec } from '../core/frames';
 import { BLACKBODY, NOISE } from '../core/glsl';
-import { FullPass, type Post } from '../core/post';
+import { FullPass, VIEW_SHIFT, type Post } from '../core/post';
 import type { Fact, Obj } from '../core/types';
 import { AU, PC, RS_SUN, big, dist, lightTime, logSmooth, num } from '../core/units';
 import { HOLES, HOLE_ORBIT, type HoleData } from '../data/deep';
@@ -14,7 +14,7 @@ interface Hole { d: HoleData; obj: Obj; rs: number; frame: Matrix3; px: number }
 const FRAG = /* glsl */ `
 ${NOISE}
 ${BLACKBODY}
-uniform sampler2D tEnv; uniform vec3 uCam; uniform mat3 uRot,uInv; uniform vec2 uTan,uDisk; uniform float uT,uGain,uTime,uJet,uFade,uEnv,uTile,uAcc; varying vec2 vUv;
+uniform sampler2D tEnv; uniform vec3 uCam; uniform mat3 uRot,uInv; uniform vec2 uTan,uShift,uDisk; uniform float uT,uGain,uTime,uJet,uFade,uEnv,uTile,uAcc; varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 // Atlas de seis caras: el cielo real visto desde aquí, antes de que la gravedad lo doble.
 vec3 env(vec3 d){
@@ -37,7 +37,7 @@ vec2 gas(float r,float ph,float t){
   s/=k; return vec2(smoothstep(.30,1.02,s),s);
 }
 void main(){
-  vec3 rdw=normalize(uRot*vec3((vUv*2.-1.)*uTan,-1.)); vec3 v=normalize(uInv*rdw), p=uCam;
+  vec3 rdw=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)); vec3 v=normalize(uInv*rdw), p=uCam;
   float r0=length(p), b=length(cross(p,v)), md=dot(p,v);
   vec3 L=vec3(0.); float A=0.; bool fall=false;
   // Lejos, la desviación es débil y tiene solución cerrada; cerca se integra la geodésica.
@@ -204,6 +204,9 @@ export class BlackHoles {
     const { renderer } = this.ctx;
     const n = this.size;
     const a = this.atlas;
+    const sx = VIEW_SHIFT.value.x;
+    const sy = VIEW_SHIFT.value.y;
+    VIEW_SHIFT.value.set(0, 0);
     a.viewport.set(0, 0, n * 3, n * 2);
     renderer.setRenderTarget(a);
     renderer.setClearColor(new Color(0), 1);
@@ -215,6 +218,7 @@ export class BlackHoles {
       scene(this.cap, a);
     });
     a.viewport.set(0, 0, n * 3, n * 2);
+    VIEW_SHIFT.value.set(sx, sy);
     renderer.setRenderTarget(null);
   }
 }

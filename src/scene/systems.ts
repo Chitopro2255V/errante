@@ -287,6 +287,14 @@ export class StarSystems {
   sysOf(o: Obj) {
     return this.rootOf.get(o);
   }
+  /** Pone al día las posiciones de un sistema antes de viajar a él. */
+  prime(o: Obj) {
+    const s = this.rootOf.get(o);
+    if (!s) return;
+    const t = toD2000(this.ctx.clock.t);
+    for (const b of s.stars) b.orbit?.at(t, b.obj.loc);
+    for (const p of s.planets) p.orbit.at(t, p.obj.loc);
+  }
   /** Cuerpos del sistema activo, para etiquetas y selección. */
   liveObjs(out: Obj[]) {
     for (const s of this.active) {
@@ -345,11 +353,13 @@ export class StarSystems {
   private close(s: Sys) {
     s.live = false;
     for (const b of s.stars) {
+      b.obj.visible = b.obj.drawn = undefined;
       if (b.view) this.scene.remove(b.view.group), b.view.dispose();
       if (b.line) this.scene.remove(b.line.mesh), b.line.dispose();
       b.view = b.line = undefined;
     }
     for (const p of s.planets) {
+      p.obj.visible = false;
       if (p.view) this.scene.remove(p.view.group), p.view.dispose();
       if (p.line) this.scene.remove(p.line.mesh), p.line.dispose();
       p.view = p.line = undefined;
@@ -395,7 +405,7 @@ export class StarSystems {
         b.obj.drawn = b.R * (pxR / real);
         b.view?.update(v2, b.obj.drawn, pxR, clock.real, w, h, near);
         if (b.view) b.view.group.visible = near > 0.003;
-        b.obj.visible = near > 0.05;
+        b.obj.visible = i === 0 || near > 0.05;
         if (b.line) {
           const op = (b.orbit!.el.a / D) * px;
           b.line.update(b.orbit!.ell, v2, opt.orbits ? 0.5 * near * smooth(6, 30, op / dpr) * logSmooth(8, 40, d / b.R) : 0, w, h, dpr);

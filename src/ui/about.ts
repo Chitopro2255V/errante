@@ -1,0 +1,32 @@
+import { h, icon } from './dom';
+
+const KEYS: [string, string][] = [
+  ['Arrastrar', 'Girar alrededor del objeto'], ['Rueda o pellizco', 'Acercarse o alejarse'], ['Botón derecho, o dos dedos', 'Mirar alrededor sin moverse'], ['Clic', 'Ver la ficha'], ['Doble clic', 'Viajar'],
+  ['/', 'Buscar'], ['Espacio', 'Pausar el tiempo'], [', y .', 'Tiempo más lento o más rápido'], ['+ y −', 'Acercar o alejar'], ['0 a 8', 'Sol y planetas'], ['O, N, C', 'Órbitas, nombres, constelaciones'], ['Esc', 'Cerrar'],
+];
+const link = (t: string, u: string) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t);
+
+export function about(): HTMLDialogElement {
+  const d = h('dialog', { id: 'acerca', 'aria-labelledby': 'acerca-titulo' },
+    h('button', { class: 'icono', type: 'button', 'aria-label': 'Cerrar', onclick: () => d.close() }, icon('cerrar')),
+    h('h2', { id: 'acerca-titulo' }, 'Cómo moverse y de dónde sale todo'),
+    h('dl', { class: 'teclas' }, ...KEYS.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+    h('h3', {}, 'Qué es real y qué no'),
+    h('p', {}, 'Son reales, tomadas de catálogos: la posición de los planetas y sus lunas grandes en cada fecha, 109,400 estrellas con su distancia y color, 3,803 sistemas con planetas, 10,182 galaxias con su distancia, tamaño e inclinación, los púlsares y los cúmulos.'),
+    h('p', {}, 'Son interpretaciones: la superficie de los exoplanetas, la forma del gas en las nebulosas, el detalle fino de brazos y polvo en las galaxias, y la red de filamentos más allá de las galaxias catalogadas. Cada ficha lo indica al final.'),
+    h('p', {}, 'Los agujeros negros se dibujan siguiendo cada rayo de luz por el espacio curvo de Schwarzschild. Los planetas y las estrellas aparecen ampliados a lo lejos; puedes quitarlo en «Qué se muestra».'),
+    h('h3', {}, 'Fuentes'),
+    h('ul', { class: 'fuentes' },
+      h('li', {}, 'Estrellas: ', link('HYG Database', 'https://github.com/astronexus/HYG-Database'), ' (Hipparcos, Yale, Gliese), CC BY-SA 4.0'),
+      h('li', {}, 'Galaxias: ', link('OpenNGC', 'https://github.com/mattiaverga/OpenNGC'), ', CC BY-SA 4.0'),
+      h('li', {}, 'Exoplanetas: ', link('Open Exoplanet Catalogue', 'https://github.com/OpenExoplanetCatalogue/open_exoplanet_catalogue'), ', MIT'),
+      h('li', {}, 'Constelaciones: ', link('Stellarium', 'https://github.com/Stellarium/stellarium'), ', CC BY-SA 4.0'),
+      h('li', {}, 'Púlsares: catálogo ATNF; cúmulos: catálogo UCC, CC BY 4.0'),
+      h('li', {}, 'Cielo de fondo: ', link('ESA/Gaia/DPAC', 'https://www.esa.int/gaia'), ', CC BY-SA 3.0 IGO, con el color modificado'),
+      h('li', {}, 'Tierra: NASA Visible Earth. Otros mundos: NASA/JPL/USGS y los mapas de ', link('Celestia', 'https://github.com/CelestiaProject/CelestiaContent'), ' (Björn Jónsson, Askaniy, FarGetaNik, ItzImcool, John van Vliet, Phil Stooke)'),
+      h('li', {}, 'Efemérides: ', link('Astronomy Engine', 'https://github.com/cosinekitty/astronomy'), ', MIT. Brazos de la Vía Láctea: Reid y colaboradores, 2019'),
+    ),
+    h('p', { class: 'ficha-nota' }, 'La lista completa, con autores y licencias de cada mapa, está en ', h('a', { href: '/CREDITOS.md', target: '_blank' }, 'CREDITOS.md'), '.'));
+  d.addEventListener('click', (e) => e.target === d && d.close());
+  return d;
+}
