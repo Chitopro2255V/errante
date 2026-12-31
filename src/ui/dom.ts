@@ -21,6 +21,10 @@ const ICONS = {
   pausa: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   seguir: '<path d="M8 5.5v13l10.5-6.5z"/>',
   enlace: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1"/><path d="M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>',
+  volar: '<path d="M20.500 3.500 3.500 10.500l6.800 3.200 3.200 6.800z"/><path d="m10.300 13.700 4.200-4.200"/>',
+  cielo: '<path d="M4.500 17.500 9 11l5.500 2L19 5.500"/><circle cx="4.500" cy="17.500" r="1.500"/><circle cx="9" cy="11" r="1.500"/><circle cx="14.500" cy="13" r="1.500"/><circle cx="19" cy="5.500" r="1.500"/>',
+  mas: '<path d="M12 6.500v11M6.500 12h11"/>',
+  menos: '<path d="M6.500 12h11"/>',
   volver: '<path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500"/><path d="M4 4v4.500h4.500"/>',
 } as const;
 export type Icon = keyof typeof ICONS;

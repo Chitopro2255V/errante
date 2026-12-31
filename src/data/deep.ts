@@ -21,6 +21,12 @@ export const HOLES: HoleData[] = [
     related: ['m87', 'sgr-a', 'ton-618'],
   },
   {
+    id: 'm31-agujero', name: 'M31*', alias: 'Andrómeda agujero negro central núcleo', host: 'andromeda', mass: 1.4e8, disk: [3, 12, 5000, 0.55], incl: [-0.3, 0.9, 0.31], max: 15000, prio: 80,
+    tagline: 'El agujero negro en el corazón de Andrómeda',
+    body: ['Pesa unos 140 millones de soles, más de treinta veces lo que Sagitario A*. En las imágenes del Hubble el núcleo parece doble: es un anillo ovalado de estrellas viejas que gira a su alrededor y se amontona en un extremo.', 'Más cerca aún hay un disco de estrellas azules que nacieron hace unos 200 millones de años, donde nadie esperaba que pudieran formarse. Hoy apenas come: el disco de gas que ves está muy realzado.'],
+    related: ['andromeda', 's-andromedae', 'sgr-a', 'm87-agujero'],
+  },
+  {
     id: 'ton-618', name: 'TON 618', alias: 'cuásar agujero negro más grande', at: [187.0987, 31.4772, 5.62e9], mass: 4.07e10, disk: [3, 17, 8200, 1.7], jet: 0.4, incl: [0.2, 0.94, 0.26], max: 7e9, min: 0, prio: 76,
     tagline: 'Uno de los agujeros negros más masivos conocidos',
     body: ['Es un cuásar: el gas que cae brilla como 140 billones de soles y oculta por completo a su galaxia. La luz que recibimos salió hace unos 10,400 millones de años.', 'El diámetro de su horizonte es unas 50 veces la distancia entre el Sol y Neptuno. A la luz le tomaría nueve días recorrerlo.'],
@@ -51,10 +57,11 @@ export const PULSARS: PulsarData[] = [
   { id: 'magnetar-sgr-1806', name: 'SGR 1806−20', alias: 'magnetar', at: [272.1639, -20.411, 8700], P: 7.55, prio: 55, magnetar: true, tagline: 'Magnetar: el campo magnético más intenso conocido', body: ['El 27 de diciembre de 2004 un temblor en su corteza liberó en una décima de segundo más energía que el Sol en 150,000 años. Llegó a alterar la ionosfera de la Tierra desde el otro lado de la galaxia.', 'Su campo magnético borraría una tarjeta de crédito desde la mitad de la distancia a la Luna.'], related: ['pulsar-de-vela'] },
 ];
 
-export type NebKind = 'emisión' | 'planetaria' | 'supernova' | 'cúmulo';
+export type NebKind = 'emisión' | 'planetaria' | 'supernova' | 'cúmulo' | 'asociación' | 'globular';
+export const NEB_TYPE: Record<NebKind, string> = { emisión: 'Nebulosa de emisión', planetaria: 'Nebulosa planetaria', supernova: 'Remanente de supernova', cúmulo: 'Cúmulo abierto', asociación: 'Asociación estelar', globular: 'Cúmulo globular' };
 export interface NebulaData {
   id: string; name: string; alias?: string; at: [number, number, number]; /** Radio (pc). */ r: number; kind: NebKind; tagline: string; body: string[]; facts: Fact[]; related?: string[]; prio: number; max?: number;
-  /** Sombreado: 0 región H II con cavidad, 1 cáscara o anillo, 2 filamentos de supernova, 3 reflexión con cúmulo, 4 pilares, 5 bipolar. */
+  /** Sombreado: 0 región H II con cavidad, 1 cáscara o anillo, 2 filamentos de supernova, 3 reflexión con cúmulo, 4 pilares, 5 bipolar, 6 cúmulo globular. */
   mode: number; c0: [number, number, number]; c1: [number, number, number]; c2: [number, number, number]; axis?: [number, number, number]; dens?: number; dust?: number; gain?: number; stars?: number; view?: number; central?: { T: number; R: number; name: string };
 }
 export const NEBULAE: NebulaData[] = [
@@ -75,4 +82,6 @@ export const DEEP_NOTE: Record<NebKind, string> = {
   planetaria: 'Modelo tridimensional con las proporciones de la nebulosa real; los colores siguen las imágenes en banda estrecha del telescopio Hubble.',
   supernova: 'Modelo tridimensional. Los filamentos son procedimentales, con el tamaño y los colores observados.',
   cúmulo: 'Las estrellas son las reales del catálogo Hipparcos. La niebla es un modelo.',
+  asociación: 'Posición, tamaño y colores reales. Las estrellas concretas son una recreación estadística.',
+  globular: 'Tamaño y posición reales. Las estrellas siguen el perfil de densidad típico de un cúmulo globular; ninguna es una estrella concreta.',
 };

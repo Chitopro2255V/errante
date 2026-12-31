@@ -107,8 +107,15 @@ export class Post {
       { tHdr: { value: null }, tBloom: { value: null }, uExp: { value: 1 }, uBloom: { value: 0 }, uFade: { value: 1 }, uSeed: { value: 0 }, uRes: { value: new Vector2() } },
     );
     this.pVol = new FullPass(
-      /* glsl */ `uniform sampler2D tVol; varying vec2 vUv; void main(){ gl_FragColor=texture2D(tVol,vUv); }`,
-      { tVol: { value: this.vol.texture } },
+      /* glsl */ `uniform sampler2D tVol; uniform vec2 uTexel; uniform float uSoft; varying vec2 vUv;
+      void main(){
+        if(uSoft<.01){ gl_FragColor=texture2D(tVol,vUv); return; }
+        // Dentro de una galaxia el ruido de muestreo se nota: se promedia con los vecinos.
+        vec2 a=uTexel*uSoft*vec2(1.3,.5), b=uTexel*uSoft*vec2(-.5,1.3);
+        vec4 c=texture2D(tVol,vUv)*.24+(texture2D(tVol,vUv+a)+texture2D(tVol,vUv-a)+texture2D(tVol,vUv+b)+texture2D(tVol,vUv-b))*.13;
+        a*=1.9; b*=1.9; gl_FragColor=c+(texture2D(tVol,vUv+a)+texture2D(tVol,vUv-a)+texture2D(tVol,vUv+b)+texture2D(tVol,vUv-b))*.06;
+      }`,
+      { tVol: { value: this.vol.texture }, uTexel: { value: new Vector2() }, uSoft: { value: 0 } },
       { blend: 'premul' },
     );
   }
@@ -125,7 +132,11 @@ export class Post {
       this.up[i].setSize(W, H);
     }
   }
-  compositeVolumes(r: WebGLRenderer) {
+  /** soft: suavizado, 0 fuera de las galaxias y 1 dentro. */
+  compositeVolumes(r: WebGLRenderer, soft = 0) {
+    const u = this.pVol.mat.uniforms;
+    u.uTexel.value.set(1 / this.vol.width, 1 / this.vol.height);
+    u.uSoft.value = soft;
     this.pVol.render(r, this.hdr);
   }
   clearVolumes(r: WebGLRenderer) {

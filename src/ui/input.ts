@@ -1,6 +1,6 @@
 import type { Engine } from '../engine';
 
-export interface Handlers { tap: (x: number, y: number, el: HTMLElement, coarse: boolean) => void; double: (x: number, y: number, el: HTMLElement, coarse: boolean) => void; hover: (x: number, y: number) => void; leave: () => void; move: () => void }
+export interface Handlers { tap: (x: number, y: number, el: HTMLElement, coarse: boolean) => void; double: (x: number, y: number, el: HTMLElement, coarse: boolean) => void; hover: (x: number, y: number) => void; leave: () => void; move: () => void; gear: (d: number, pinch: boolean) => void }
 
 /** Ratón, lápiz y dedos sobre la escena. */
 export function bindInput(e: Engine, stage: HTMLElement, on: Handlers) {
@@ -46,7 +46,7 @@ export function bindInput(e: Engine, stage: HTMLElement, on: Handlers) {
       on.move();
     } else if (pts.size === 2) {
       const n = pair();
-      if (gap > 0 && n.gap > 0) rig.zoom(Math.log(gap / n.gap) * 1.5);
+      if (gap > 0 && n.gap > 0) rig.free ? on.gear(Math.log(n.gap / gap), true) : rig.zoom(Math.log(gap / n.gap) * 1.5);
       rig.look((n.mid.x - mid.x) * 0.9, (n.mid.y - mid.y) * 0.9);
       gap = n.gap;
       mid = n.mid;
@@ -80,7 +80,8 @@ export function bindInput(e: Engine, stage: HTMLElement, on: Handlers) {
     const k = ev.deltaMode === 1 ? 18 : ev.deltaMode === 2 ? 300 : 1;
     // El pellizco del trackpad llega como rueda con Ctrl y pasos pequeños.
     const d = Math.max(-160, Math.min(160, ev.deltaY * k));
-    rig.zoom(d * (ev.ctrlKey ? 0.012 : 0.0021));
+    if (rig.free) on.gear(-d * (ev.ctrlKey ? 0.006 : 0.0012), false);
+    else rig.zoom(d * (ev.ctrlKey ? 0.012 : 0.0021));
     on.move();
   }, { passive: false });
 }

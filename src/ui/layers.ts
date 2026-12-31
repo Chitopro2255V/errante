@@ -6,7 +6,7 @@ const ROWS: [keyof Options, string, string][] = [
   ['labels', 'Nombres', ''],
   ['enlarge', 'Ampliar planetas y estrellas', 'A escala real casi todos serían puntos invisibles'],
   ['belts', 'Asteroides y nube de Oort', ''],
-  ['constellations', 'Constelaciones', 'Las 88 oficiales, vistas desde el entorno del Sol'],
+  ['constellations', 'Constelaciones', 'Sus trazos, vistos desde el entorno del Sol'],
   ['deepsky', 'Nebulosas y cielo profundo', ''],
 ];
 const CATS: [keyof Options, string, string, string][] = [

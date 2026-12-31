@@ -15,6 +15,11 @@ import { BlackHoles } from './scene/blackhole';
 import { Nebulae } from './scene/nebula';
 import { Pulsars } from './scene/pulsar';
 import { Markers } from './scene/markers';
+import { Sky } from './scene/sky';
+import { Streaks } from './scene/streaks';
+import { Swarm } from './scene/swarm';
+import { CULTURES } from './data/skylore';
+import { settleAndromeda } from './scene/andromeda';
 
 export class Engine {
   readonly ctx: Ctx;
@@ -29,12 +34,17 @@ export class Engine {
   readonly nebulae: Nebulae;
   readonly pulsars: Pulsars;
   readonly markers: Markers;
+  readonly streaks: Streaks;
+  readonly swarm: Swarm;
+  readonly sky: Sky;
   readonly canvas: HTMLCanvasElement;
   frame = 0;
   /** Tamaño en píxeles CSS. */
   cssW = 1;
   cssH = 1;
   onFrame?: (dt: number) => void;
+  /** Se llama antes de mover la cámara, con los astros ya en su sitio. */
+  onSteer?: (dt: number) => void;
   private last = 0;
   private slow = 0;
   private fast = 0;
@@ -58,6 +68,9 @@ export class Engine {
     this.nebulae = new Nebulae(this.ctx);
     this.pulsars = new Pulsars(this.ctx);
     this.markers = new Markers(this.ctx);
+    this.streaks = new Streaks(this.ctx);
+    this.swarm = new Swarm(this.ctx);
+    this.sky = new Sky(this.ctx, this.stars, this.systems);
     this.systems.constellationName = (c) => this.cosmos.constellations.get(c) ?? c;
     this.resize();
     addEventListener('resize', () => this.resize());
@@ -66,11 +79,17 @@ export class Engine {
   /** Carga los catálogos. La Tierra ya se ve mientras tanto. */
   async load() {
     void this.solar.preload();
-    await Promise.all([this.stars.load(), this.cosmos.load(), this.systems.load(), this.pulsars.load()]);
+    await Promise.all([this.stars.load(), this.cosmos.load(), this.systems.load(), this.pulsars.load(), this.sky.load('moderna')]);
     void this.markers.load(this.systems, this.pulsars);
     this.holes.build();
+    const m31 = this.cosmos.gals.get('andromeda');
+    if (m31) this.swarm.setBeacons(settleAndromeda(m31, this.systems, this.nebulae));
     this.ready = true;
+    // Las demás tradiciones pesan poco y así el buscador las encuentra.
+    void Promise.allSettled(CULTURES.map((c) => this.sky.load(c.id))).then(() => this.onSky?.());
   }
+  /** Todas las tradiciones están cargadas. */
+  onSky?: () => void;
   ready = false;
 
   resize() {
@@ -119,16 +138,21 @@ export class Engine {
     this.clock.tick(dt);
     this.solar.tick();
     this.systems.tick();
+    this.onSteer?.(dt);
     this.rig.update(dt);
+    c.px = this.rig.px * c.dpr;
     this.solar.update();
     this.cosmos.update();
-    this.stars.localDensity = this.cosmos.localDensity;
     this.systems.update();
+    this.sky.update();
+    this.stars.veil = 1 - 0.5 * this.sky.gaze;
     this.stars.update();
+    this.swarm.update(this.cosmos);
     this.holes.update();
     this.nebulae.update();
     this.pulsars.update();
     this.markers.update();
+    this.streaks.update(this.rig.dist);
     c.starDim = lerp(c.starDim, 1 - 0.72 * clamp(this.solar.glow), 1 - Math.exp(-dt * 3));
     this.render();
     this.onFrame?.(dt);
@@ -141,17 +165,18 @@ export class Engine {
     this.stars.renderSky(target, cam);
     r.setRenderTarget(target);
     r.render(this.cosmos.scene, cam);
-    const compose = (grains: Scene | null) => {
-      if (!direct) post.compositeVolumes(r);
+    const compose = (grains: Scene | null, soft = 0) => {
+      if (!direct) post.compositeVolumes(r, soft);
       r.setRenderTarget(target);
       if (grains) r.render(grains, cam);
       if (!direct) post.clearVolumes(r);
     };
     const vol = direct ? target : post.vol;
-    this.cosmos.renderVolumes(vol, cam, (g) => compose(g.view!.pts.visible ? g.view!.scene : null));
-    this.nebulae.render(vol, cam, compose);
+    this.cosmos.renderVolumes(vol, cam, (g, inside) => compose(g.view!.pts.visible ? g.view!.scene : null, inside));
+    this.nebulae.render(vol, cam, (g) => compose(g));
     r.setRenderTarget(target);
     r.render(this.stars.scene, cam);
+    if (this.swarm.scene.visible) r.render(this.swarm.scene, cam);
   }
 
   private render() {
@@ -166,10 +191,12 @@ export class Engine {
     if (this.holes.fade < 0.999) {
       this.background(cam, hdr, false);
       r.setRenderTarget(hdr);
+      r.render(this.sky.scene, cam);
       r.render(this.markers.scene, cam);
       if (this.systems.scene.visible) r.render(this.systems.scene, cam);
       if (this.pulsars.scene.visible) r.render(this.pulsars.scene, cam);
       if (this.solar.scene.visible) r.render(this.solar.scene, cam);
+      if (this.streaks.scene.visible) r.render(this.streaks.scene, cam);
     }
     this.holes.render(this.post, (c, t) => {
       this.background(c, t, true);

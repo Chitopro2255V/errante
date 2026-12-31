@@ -7,7 +7,7 @@ import { STARS } from './data/stars';
 
 export const KIND_NAME: Record<Kind, string> = {
   sol: 'Estrella', planeta: 'Planeta', enano: 'Planeta enano', luna: 'Luna', cometa: 'Cometa', sonda: 'Sonda espacial', cinturón: 'Cinturón', estrella: 'Estrella', exoplaneta: 'Exoplaneta', 'agujero negro': 'Agujero negro',
-  púlsar: 'Púlsar', nebulosa: 'Nebulosa', cúmulo: 'Cúmulo de estrellas', galaxia: 'Galaxia', estructura: 'Estructura cósmica', cosmos: 'Universo',
+  púlsar: 'Púlsar', nebulosa: 'Nebulosa', cúmulo: 'Cúmulo de estrellas', galaxia: 'Galaxia', estructura: 'Estructura cósmica', cosmos: 'Universo', constelación: 'Constelación',
 };
 const SOLID = new Set<Kind>(['sol', 'planeta', 'enano', 'luna', 'cometa', 'estrella', 'exoplaneta', 'agujero negro', 'púlsar']);
 const SOLAR = new Set<Kind>(['sol', 'planeta', 'enano', 'luna', 'cometa', 'sonda']);
@@ -33,8 +33,6 @@ export interface Entry {
   id?: string;
   /** Resolución diferida, para no crear miles de objetos por adelantado. */
   obj?: () => Obj | undefined;
-  /** Constelación: índice en stars.names. */
-  con?: number;
 }
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9α-ω+]+/g, ' ').trim();
 
@@ -48,6 +46,7 @@ export class Atlas {
     const { solar, cosmos, holes, nebulae, pulsars, systems, markers } = this.e;
     const near = solar.get(id);
     if (near || !this.e.ready) return near;
+    if (id.startsWith('con-')) return this.e.sky.byId(id)?.obj;
     return holes.byId(id) ?? nebulae.byId(id) ?? pulsars.byId(id) ?? cosmos.byId(id) ?? markers.byId(id) ?? systems.byId(id);
   }
 
@@ -114,7 +113,7 @@ export class Atlas {
       const z = rig.project(v1, W, H, pt);
       const R = o.drawn ?? o.radius;
       const inside = d < R;
-      if (z <= 0 && !inside) continue;
+      if ((z <= 0 && !inside) || o.kind === 'constelación') continue;
       if (!this.shown(o, v1, false)) continue;
       const r = (R / d) * rig.px;
       const away = Math.hypot(pt.x - x, pt.y - y);
@@ -142,7 +141,7 @@ export class Atlas {
 
   // ————— Búsqueda —————
   private build(): Entry[] {
-    const { cosmos, stars, systems, pulsars, markers } = this.e;
+    const { cosmos, sky, systems, pulsars, markers } = this.e;
     const out: Entry[] = [];
     const seen = new Set<string>();
     const add = (o: Obj, w: number) => {
@@ -151,8 +150,13 @@ export class Atlas {
       const host = o.parent ? this.get(o.parent)?.name : undefined;
       out.push({ id: o.id, name: o.name, sub: host && o.kind !== 'planeta' && o.kind !== 'enano' ? `${KIND_NAME[o.kind]}, ${host}` : KIND_NAME[o.kind], key: norm(`${o.name} | ${o.alias ?? ''}`), w, color: o.color });
     };
-    for (const o of this.candidates()) add(o, 60 + (o.label?.prio ?? 40) * 0.4);
-    stars.names.forEach((c, i) => out.push({ name: c.n, sub: 'Constelación', key: norm(`${c.n} | ${c.l} constelacion`), w: 58, color: '#8fb0e8', con: i }));
+    for (const o of this.candidates()) if (o.kind !== 'constelación') add(o, 60 + (o.label?.prio ?? 40) * 0.4);
+    for (const set of sky.sets.values()) {
+      for (const c of set) {
+        const own = c.culture.id === 'moderna';
+        out.push({ name: c.name, sub: own ? 'Constelación' : `${c.culture.what[0].toUpperCase()}${c.culture.what.slice(1)}`, key: norm(`${c.name} | ${c.native} ${c.said} constelacion`), w: own ? 58 : c.culture.id === 'asterismos' ? 50 : 16, color: c.obj.color, id: c.id });
+      }
+    }
     const lead = new Set(systems.featuredObjs().map((o) => o.id));
     systems.meta.forEach((l, i) => {
       const m = l.split('|');
@@ -178,6 +182,10 @@ export class Atlas {
     pulsars.names.forEach(([n], i) => out.push({ name: `PSR ${n}`, sub: 'Púlsar', key: norm(`psr ${n}`), w: 12, color: '#d3a8ff', obj: () => pulsars.byIndex(i) }));
     markers.cnames.forEach((n, i) => out.push({ name: n.replace(/_/g, ' '), sub: 'Cúmulo abierto', key: norm(n), w: 14, color: '#9fd0ff', obj: () => markers.clusterAt(i) }));
     return out;
+  }
+  /** Rehace el índice de búsqueda: han llegado datos nuevos. */
+  refresh() {
+    this.list = null;
   }
   search(q: string, max = 40): Entry[] {
     const k = norm(q);

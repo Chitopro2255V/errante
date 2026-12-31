@@ -25,6 +25,8 @@ export function radec(ra: number, dec: number, out = new Vector3()): Vector3 {
 }
 
 export const ECL_NORTH = new Vector3(0, 1, 0);
+/** Polo norte del cielo, visto desde la Tierra. */
+export const CEL_NORTH = radec(0, 90);
 export const GAL_NORTH = radec(192.85948, 27.12825);
 export const GAL_CENTER = radec(266.4051, -28.936175);
 /** Dirección l = 90°, b = 0°: sentido de la rotación galáctica en el Sol. */

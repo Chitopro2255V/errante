@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 
 export type Kind =
-  | 'sol' | 'planeta' | 'enano' | 'luna' | 'cometa' | 'sonda' | 'cinturón' | 'estrella' | 'exoplaneta' | 'agujero negro' | 'púlsar' | 'nebulosa' | 'cúmulo' | 'galaxia' | 'estructura' | 'cosmos';
+  | 'sol' | 'planeta' | 'enano' | 'luna' | 'cometa' | 'sonda' | 'cinturón' | 'estrella' | 'exoplaneta' | 'agujero negro' | 'púlsar' | 'nebulosa' | 'cúmulo' | 'galaxia' | 'estructura' | 'cosmos' | 'constelación';
 
 export type Fact = [label: string, value: string];
 export interface Info {
@@ -37,6 +37,8 @@ export interface Obj {
   /** Dirección preferida de llegada: ángulo de fase respecto de la estrella (grados) y elevación. */
   arrive?: { phase?: number; elev?: number; dir?: Vector3 };
   info: () => Info;
+  /** Mirador interior de lo que se puede atravesar: distancia al centro (km) y dirección. */
+  inside?: { dist: number; dir: Vector3 };
   /** Texto extra para la búsqueda. */
   alias?: string;
   /** Prioridad de la etiqueta (mayor gana) y rango de distancias a la cámara en que se muestra (km). */

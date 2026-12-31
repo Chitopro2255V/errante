@@ -14,6 +14,10 @@ export interface GalaxyData {
   /** Posición propia cuando no está en el catálogo: RA, Dec (grados), distancia (Mpc) y radio (kpc). */
   at?: [ra: number, dec: number, mpc: number, kpc: number];
   hubble?: string;
+  /** Orientación medida que sustituye a la del catálogo: hacia dónde se inclina la normal (ángulo de posición, grados) e inclinación. */
+  pole?: [pa: number, inc: number];
+  /** Ángulo del mirador interior dentro del disco (radianes). */
+  inside?: number;
   elev?: number;
   view?: number;
   related?: string[];
@@ -39,7 +43,9 @@ export const GALAXIES: GalaxyData[] = [
       'Se acerca a unos 110 km/s. Las medidas más recientes de Gaia y Hubble dejan en cerca del 50 % la probabilidad de que choque con la Vía Láctea en los próximos 10,000 millones de años; antes se daba por segura.',
     ],
     facts: [['Estrellas', '≈ 1 billón'], ['Agujero negro central', '≈ 140 millones de soles'], ['Velocidad', '110 km/s hacia nosotros']],
-    look: { arms: 2, pitch: 8.5, floc: 0.5, bulge: 0.75, bulgeR: 0.085, rd: 0.27, young: 0.65, hii: 0.35, dust: 1.25, ring: 0.8, bar: 0.0, seed: 31 }, related: ['m32', 'm110', 'triangulo', 'via-lactea'], prio: 95,
+    // El lado noroeste es el cercano y el noreste se aleja: la normal del giro cae hacia el sureste.
+    pole: [128, 77.5],
+    look: { kind: 5, arms: 2, pitch: 8.5, floc: 0.5, bulge: 0.75, bulgeR: 0.085, rd: 0.27, young: 0.8, hii: 0.5, dust: 1.2, seed: 31, spin: 1 }, related: ['m31-agujero', 'ngc-206', 'v1-de-hubble', 'nova-m31n-2008-12a', 'mayall-ii', 'm32', 'm110', 'triangulo', 'via-lactea'], prio: 95,
   },
   {
     id: 'triangulo', key: 'NGC0598', name: 'Galaxia del Triángulo', alias: 'M33 Triangulum', tagline: 'La tercera grande del Grupo Local',

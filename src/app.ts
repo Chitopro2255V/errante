@@ -1,11 +1,14 @@
 import { Vector3 } from 'three';
-import { Atlas, toName, type Entry } from './atlas';
-import { AU, LY, big, num } from './core/units';
+import { Atlas, ofName, toName } from './atlas';
+import { LY, speed } from './core/units';
 import type { Obj } from './core/types';
 import { TOUR } from './data/tour';
 import type { Engine } from './engine';
+import { Pilot } from './pilot';
+import { SkyMode } from './skymode';
 import { about } from './ui/about';
 import { h, icon, reduced, type Icon } from './ui/dom';
+import { Hud } from './ui/hud';
 import { bindInput } from './ui/input';
 import { Labels } from './ui/labels';
 import { Layers } from './ui/layers';
@@ -16,8 +19,10 @@ import { TimeBar } from './ui/time';
 import { Tour } from './ui/tour';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const C = 299_792.458;
 const PLANETS = ['sol', 'mercurio', 'venus', 'tierra', 'marte', 'jupiter', 'saturno', 'urano', 'neptuno'];
+/** Teclas que mueven la nave. Se leen por posición, así valen en cualquier teclado. */
+const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ShiftLeft', 'ShiftRight']);
+const THRUST = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 const v = new Vector3();
 const last = new Vector3();
 
@@ -27,6 +32,9 @@ export class App {
   readonly labels: Labels;
   readonly panel: Panel;
   readonly tour = new Tour();
+  readonly pilot: Pilot;
+  readonly hud: Hud;
+  readonly sky: SkyMode;
   private ruler: Ruler;
   private time: TimeBar;
   private search: Search;
@@ -43,6 +51,10 @@ export class App {
   private afterFade: (() => void) | null = null;
   private tick = 0;
   private arrival: (() => void) | null = null;
+  /** Soltar los mandos en cuanto la cámara esté colocada en su destino. */
+  private takeoff = false;
+  /** Fijar la cámara en el mirador de constelaciones, igual. */
+  private docking = false;
   intro = true;
 
   constructor(private e: Engine) {
@@ -53,35 +65,61 @@ export class App {
     this.time = new TimeBar(e);
     this.search = new Search(this.atlas, () => e.ready);
     this.layers = new Layers(e.ctx.opt);
+    this.pilot = new Pilot(e, this.atlas);
+    this.hud = new Hud(e, this.pilot);
+    this.sky = new SkyMode(e, this.atlas);
     const tool = (i: Icon, name: string, fn?: () => void, extra: Record<string, string> = {}) => h('button', { type: 'button', class: 'util', ...(fn ? { onclick: fn } : {}), ...extra }, icon(i), h('span', {}, name));
     const head = h('header', { id: 'cabecera' },
       h('button', { type: 'button', class: 'marca', title: 'Volver a la Tierra', onclick: () => this.go('tierra') }, 'Errante'),
       h('div', { class: 'utiles' },
-        tool('buscar', 'Buscar', () => this.search.open(), { 'aria-keyshortcuts': '/' }), tool('capas', 'Qué se muestra', undefined, { popovertarget: 'capas' }), tool('ruta', 'Recorrido', () => this.startTour()), tool('ayuda', 'Ayuda y fuentes', () => this.info.showModal())));
+        tool('buscar', 'Buscar', () => this.search.open(), { 'aria-keyshortcuts': '/' }), tool('volar', 'Volar', () => this.fly(!this.flying), { id: 'volar', 'aria-keyshortcuts': 'v' }), tool('cielo', 'Constelaciones', () => this.heavens(), { id: 'constelaciones', 'aria-keyshortcuts': 'c' }), tool('capas', 'Qué se muestra', undefined, { popovertarget: 'capas' }), tool('ruta', 'Recorrido', () => this.startTour()), tool('ayuda', 'Ayuda', () => this.info.showModal())));
     this.flight.append(this.flightText, h('button', { type: 'button', class: 'texto', onclick: () => e.rig.skip() }, 'Llegar ya'));
     $('#rotulos').append(this.hint);
-    document.body.append(head, this.ruler.el, this.time.el, this.flight, this.tour.el, this.panel.el, this.layers.el, this.search.el, this.info, this.toast, this.voice);
+    document.body.append(head, this.ruler.el, this.time.el, this.flight, this.hud.sight, this.hud.el, this.hud.stick, this.sky.dock.el, this.tour.el, this.panel.el, this.layers.el, this.search.el, this.sky.charts.el, this.info, this.toast, this.voice);
 
     this.panel.onTravel = (o) => this.travel(o);
-    this.panel.onChange = () => (this.panel.open || (this.labels.selected = null), this.layout());
+    this.panel.onEnter = (o) => this.enter(o);
+    this.panel.onChange = () => {
+      if (!this.panel.open) (this.labels.selected = null), this.sky.clear();
+      this.layout();
+    };
+    this.sky.onSelect = (o) => ((this.labels.selected = null), this.panel.show(o), this.panel.sync());
+    this.sky.onChange = () => this.flyClass();
+    this.sky.onBack = (o, d) => this.travel(o, d);
+    this.sky.onNotice = (t) => this.notice(t);
+    this.sky.room = () => (!this.panel.open ? [1, 1] : innerWidth >= 860 ? [1 - this.panel.el.offsetWidth / innerWidth, 0.86] : [1, this.panel.tall ? 0.3 : 0.6]);
+    e.onSky = () => this.atlas.refresh();
     this.panel.onNotice = (t) => this.notice(t);
     this.ruler.onMark = (m) => this.go(m.id, m.dist);
-    this.search.onPick = (x) => this.pick(x);
+    this.search.onPick = (x) => {
+      const o = this.atlas.resolve(x);
+      if (o) this.travel(o);
+    };
     this.search.onId = (id) => this.go(id);
     this.tour.onStop = (i) => this.stop(i);
     this.tour.onEnd = () => this.endTour();
     e.rig.onArrive = (o) => this.arrived(o);
     e.rig.drift = !reduced();
     e.onFrame = (dt) => this.frame(dt);
+    e.onSteer = (dt) => (e.sky.open ? this.sky.steer(dt) : this.pilot.update(dt));
+    e.streaks.enabled = !reduced();
+    this.hud.onExit = () => this.fly(false);
+    this.hud.onAhead = () => this.pilot.ahead && this.select(this.pilot.ahead);
     addEventListener('resize', () => this.layout());
     addEventListener('hashchange', () => {
       const id = decodeURIComponent(location.hash.slice(1));
-      if (id && id !== e.rig.focus.id) this.leaveIntro(), this.go(id);
+      if (!id || id === e.rig.focus.id || id === e.sky.sel?.id) return;
+      this.leaveIntro();
+      if (id === 'cielo') void this.sky.show();
+      else if (id.startsWith('con-')) void this.sky.find(id).then((c) => (c ? this.sky.show(c) : this.go(id)));
+      else this.go(id);
     });
     // La portada es solo la Tierra y las estrellas.
     Object.assign(e.ctx.opt, { orbits: false, enlarge: false });
     this.pointer();
     document.addEventListener('keydown', (ev) => this.key(ev));
+    document.addEventListener('keyup', (ev) => (this.pilot.keys.delete(ev.code), this.sky.keys.delete(ev.code)));
+    addEventListener('blur', () => (this.pilot.keys.clear(), this.sky.keys.clear()));
     $('#explorar').addEventListener('click', () => {
       this.leaveIntro();
       this.panel.show(e.rig.focus);
@@ -105,8 +143,13 @@ export class App {
       await loaded;
       this.notice('');
     } else await Promise.race([e.solar.preload(), new Promise((r) => setTimeout(r, 6000))]);
-    const o = id ? this.atlas.get(id) : undefined;
-    if (o) {
+    const con = id.startsWith('con-') ? await this.sky.find(id) : undefined;
+    const o = id && !con ? this.atlas.get(id) : undefined;
+    if (con || id === 'cielo') {
+      this.leaveIntro();
+      await this.sky.show(con);
+      if (e.rig.flight) e.rig.flight.t = e.rig.flight.dur;
+    } else if (o) {
       this.leaveIntro();
       e.systems.prime(o);
       e.rig.place(o, e.rig.arrival(o, e.starDir(o)));
@@ -134,11 +177,74 @@ export class App {
     if (o) return this.travel(o, d);
     this.notice(this.e.ready ? 'Ese lugar no está en el catálogo.' : 'Los catálogos aún se están cargando. Prueba en unos segundos.');
   }
+  /** Entra o sale del vuelo libre. */
+  fly(on: boolean) {
+    const { rig } = this.e;
+    this.leaveIntro();
+    if (on === this.flying || this.tour.active) return;
+    if (on) {
+      this.sky.leave();
+      if (rig.flight) {
+        // A mitad de un viaje: se termina antes de soltar los mandos.
+        this.arrival = () => (this.takeoff = true);
+        return rig.skip();
+      }
+      this.panel.hide();
+      this.labels.selected = null;
+      if (!this.pilot.start()) return;
+      this.hud.start(matchMedia('(pointer: coarse)').matches);
+      this.stage.focus({ preventScroll: true });
+      this.voice.textContent = 'Vuelo libre';
+    } else {
+      this.pilot.stop();
+      this.panel.show(rig.focus);
+      this.voice.textContent = `Fin del vuelo, cerca ${ofName(rig.focus.name)}`;
+      history.replaceState(null, '', `#${rig.focus.id}`);
+    }
+    this.flyClass();
+    this.layout();
+  }
+  /** Viaja a un mirador dentro de una galaxia o una nebulosa y, al llegar, suelta los mandos. */
+  enter(o: Obj) {
+    if (o.kind === 'constelación') return void this.profile(o);
+    if (!o.inside) return;
+    this.travel(o, o.inside.dist, o.inside.dir);
+    this.arrival = () => (this.takeoff = true);
+  }
+  /** ¿Se está pilotando? El mirador de constelaciones también suelta la cámara, pero sin mandos. */
+  get flying() {
+    return this.e.rig.free && !this.sky.open;
+  }
+  private flyClass() {
+    const on = this.flying;
+    document.body.classList.toggle('volando', on);
+    document.body.classList.toggle('en-cielo', this.sky.open);
+    $('#volar').setAttribute('aria-pressed', String(on));
+    $('#constelaciones').setAttribute('aria-pressed', String(this.sky.open));
+  }
+  /** Abre o cierra el mirador de constelaciones. */
+  private heavens() {
+    if (this.sky.open) return this.sky.exit();
+    if (this.tour.active) return;
+    this.leaveIntro();
+    this.panel.hide();
+    this.arrival = null;
+    this.takeoff = false;
+    void this.sky.show();
+  }
   travel(o: Obj, d?: number, dir?: Vector3) {
     const { rig, systems } = this.e;
     this.leaveIntro();
+    if (o.kind === 'constelación') {
+      const c = this.e.sky.byId(o.id);
+      return void (c && this.sky.show(c));
+    }
+    this.sky.leave();
     this.labels.selected = null;
-    if (o !== rig.focus || d || dir || rig.dist > o.radius * o.view * 3) {
+    this.takeoff = false;
+    this.arrival = null;
+    if (rig.free) this.pilot.stop(), this.flyClass(), rig.goal = rig.dist * 1.000001;
+    if (o !== rig.focus || d || dir || rig.dist > o.radius * o.view * 3 || rig.within) {
       systems.prime(o);
       const star = this.e.starDir(o);
       if (reduced()) {
@@ -158,7 +264,27 @@ export class App {
     this.panel.sync();
     this.layout();
   }
+  /** Mira una constelación desde un lado. */
+  private async profile(o: Obj) {
+    const c = this.e.sky.byId(o.id);
+    if (!c) return;
+    this.leaveIntro();
+    this.labels.selected = null;
+    this.arrival = null;
+    this.takeoff = false;
+    if (this.flying) this.pilot.stop(), this.flyClass();
+    if (!this.tour.active) this.panel.show(o);
+    await this.sky.aside(c);
+    this.voice.textContent = `${o.name}, vista de lado`;
+    this.panel.sync();
+    this.layout();
+    if (!this.e.rig.flight) this.arrived(o);
+  }
   private arrived(o: Obj) {
+    if (this.sky.open) {
+      this.docking = true;
+      return;
+    }
     history.replaceState(null, '', `#${o.id}`);
     document.title = `${o.name} en Errante`;
     this.voice.textContent = `Has llegado ${toName(o.name)}`;
@@ -168,24 +294,18 @@ export class App {
     this.arrival = null;
   }
   private select(o: Obj) {
+    if (o.kind === 'constelación') {
+      const c = this.e.sky.byId(o.id);
+      return void (c && this.sky.select(c));
+    }
     this.labels.selected = o;
     this.panel.show(o);
-  }
-  private pick(x: Entry) {
-    if (x.con !== undefined) {
-      const c = this.e.stars.names[x.con];
-      this.layers.toggle('constellations', true);
-      this.travel(this.e.solar.sunObj, 1500 * AU, c.c.clone().negate());
-      this.panel.hide();
-      this.arrival = () => this.notice(`${c.n}, vista desde el Sol`, 5);
-      return;
-    }
-    const o = this.atlas.resolve(x);
-    if (o) this.travel(o);
   }
 
   // ————— Recorrido —————
   private async startTour() {
+    if (this.flying) this.fly(false);
+    this.sky.leave();
     if (!this.e.ready) {
       this.notice('Preparando el recorrido…', 30);
       while (!this.e.ready) await new Promise((r) => setTimeout(r, 120));
@@ -203,6 +323,7 @@ export class App {
     const o = this.atlas.get(s.id);
     if (!o) return;
     this.time.setStep(s.rate ?? 0);
+    if (o.kind === 'constelación') return void this.profile(o);
     const { rig } = this.e;
     if (o === rig.focus && !rig.flight && Math.abs(Math.log(rig.dist / (s.dist ?? o.radius * o.view))) < 0.4) return this.tour.arrive();
     this.travel(o, s.dist ?? o.radius * o.view);
@@ -218,24 +339,32 @@ export class App {
   private pointer() {
     const own = (el: HTMLElement) => {
       const id = el.closest<HTMLElement>('[data-id]')?.dataset.id;
-      return id && !id.startsWith('con-') ? this.atlas.get(id) ?? null : null;
+      return id ? this.atlas.get(id) ?? null : null;
     };
-    const at = (x: number, y: number, el: HTMLElement, coarse: boolean) => own(el) ?? this.atlas.pick(x, y, coarse ? 24 : 13);
+    const { stars, sky, systems, rig } = this.e;
+    /** En el mirador: una estrella brillante si se acierta en ella, y si no, la constelación que hay debajo. */
+    const above = (x: number, y: number, coarse: boolean): Obj | null => {
+      const i = stars.pick(rig.ray(x, y, this.e.cssW, this.e.cssH, v), (coarse ? 16 : 9) / rig.px);
+      if (i >= 0 && sky.mag(i) < 3.5 + 2.5 * Math.log10(1 / Math.min(1, rig.lens))) return systems.byStar(i);
+      return this.sky.at(x, y, coarse)?.obj ?? null;
+    };
+    const at = (x: number, y: number, el: HTMLElement, coarse: boolean) => own(el) ?? (sky.open ? above(x, y, coarse) : this.atlas.pick(x, y, coarse ? 24 : 13));
     bindInput(this.e, this.stage, {
       tap: (x, y, el, c) => {
         if (this.intro || this.tour.active) return;
         const o = at(x, y, el, c);
         if (o) this.select(o);
-        else if (this.panel.sheet) this.panel.hide();
+        else if (this.panel.sheet || sky.open) this.panel.hide();
       },
       double: (x, y, el, c) => {
         if (this.intro || this.tour.active) return;
         const o = this.labels.selected ?? at(x, y, el, c);
-        if (o) this.travel(o);
+        if (o && !(sky.open && o.kind === 'constelación')) this.travel(o);
       },
       hover: (x, y) => {
         if (this.intro) return;
-        const o = this.atlas.pick(x, y, 11);
+        const o = sky.open ? above(x, y, false) : this.atlas.pick(x, y, 11);
+        sky.hover = o?.kind === 'constelación' ? sky.byId(o.id) ?? null : null;
         this.stage.classList.toggle('toca', !!o);
         const named = o && document.querySelector(`.rotulo.visible[data-id="${CSS.escape(o.id)}"]`);
         const show = o && !named && o !== this.e.rig.focus;
@@ -245,8 +374,9 @@ export class App {
         }
         this.hint.classList.toggle('visible', !!show);
       },
-      leave: () => (this.hint.classList.remove('visible'), this.stage.classList.remove('toca')),
+      leave: () => ((sky.hover = null), this.hint.classList.remove('visible'), this.stage.classList.remove('toca')),
       move: () => this.hint.classList.remove('visible'),
+      gear: (d, pinch) => (sky.open ? this.sky.zoom(pinch ? d : d * 1.5) : this.pilot.shift(d)),
     });
   }
   private key(ev: KeyboardEvent) {
@@ -261,10 +391,21 @@ export class App {
     const onButton = t.tagName === 'BUTTON';
     const k = ev.key.toLowerCase();
     if (this.intro && k !== '/') return;
+    if (!this.tour.active && THRUST.has(ev.code) && !this.flying && !ev.repeat) this.fly(true);
+    if (this.sky.open && ev.code.startsWith('Arrow')) {
+      ev.preventDefault();
+      this.sky.keys.add(ev.code);
+      return;
+    }
+    if (this.flying && MOVE.has(ev.code)) {
+      ev.preventDefault();
+      this.pilot.keys.add(ev.code);
+      return;
+    }
     const act: Record<string, () => void> = {
       '/': () => (this.leaveIntro(), this.search.open()), ',': () => this.time.nudge(-1), '.': () => this.time.nudge(1), '+': () => rig.zoom(-0.5), '=': () => rig.zoom(-0.5), '-': () => rig.zoom(0.5),
-      o: () => this.layers.toggle('orbits'), n: () => this.layers.toggle('labels'), c: () => this.layers.toggle('constellations'), h: () => document.body.classList.toggle('limpia'), '?': () => this.info.showModal(),
-      escape: () => (document.body.classList.contains('limpia') ? document.body.classList.remove('limpia') : this.tour.active ? this.tour.stop() : this.panel.hide()),
+      o: () => this.layers.toggle('orbits'), n: () => this.layers.toggle('labels'), c: () => this.heavens(), h: () => document.body.classList.toggle('limpia'), '?': () => this.info.showModal(), v: () => this.fly(!this.flying),
+      escape: () => (document.body.classList.contains('limpia') ? document.body.classList.remove('limpia') : this.tour.active ? this.tour.stop() : this.panel.open ? this.panel.hide() : this.sky.open ? this.sky.exit() : this.flying ? this.fly(false) : undefined),
     };
     if (!onButton) {
       act[' '] = () => this.time.toggle();
@@ -277,7 +418,17 @@ export class App {
     if (this.tour.active) {
       act.arrowright = () => this.tour.go(this.tour.i + 1);
       act.arrowleft = () => this.tour.go(this.tour.i - 1);
-    } else if (/^[0-8]$/.test(k)) act[k] = () => this.go(PLANETS[+k]);
+    } else if (this.sky.open) {
+      act['+'] = act['='] = () => this.sky.zoom(0.25);
+      act['-'] = () => this.sky.zoom(-0.25);
+    } else if (this.flying) {
+      act['+'] = act['='] = () => this.pilot.shift(0.25);
+      act['-'] = () => this.pilot.shift(-0.25);
+      act.l = () => rig.level();
+      if (!onButton) act[' '] = () => (this.pilot.cruise = !this.pilot.cruise);
+      if (!onButton) act.enter = () => this.pilot.ahead && this.select(this.pilot.ahead);
+    }
+    if (!this.tour.active && /^[0-8]$/.test(k)) act[k] = () => this.go(PLANETS[+k]);
     if (act[k]) ev.preventDefault(), act[k]();
   }
 
@@ -290,11 +441,13 @@ export class App {
     if (this.intro) wide ? (g.x = 0.42) : (g.y = -0.42);
     else if (this.tour.active) wide ? (g.x = 0.2) : (g.y = 0.34);
     else if (this.panel.open) {
-      if (wide) g.x = -this.panel.el.offsetWidth / W;
+      if (wide) (g.x = -this.panel.el.offsetWidth / W), (g.y = this.e.sky.open ? 0.1 : 0);
       else g.y = Math.min(0.62, (this.panel.tall ? 0.78 : 0.34));
     }
+    document.body.classList.toggle('con-ficha', this.panel.open);
     document.body.style.setProperty('--ficha', this.panel.open && wide ? `${this.panel.el.offsetWidth}px` : '0px');
     this.tick = 1;
+    this.sky.refit();
   }
   notice(t: string, s = 4) {
     this.toast.textContent = t;
@@ -303,6 +456,8 @@ export class App {
   }
   private frame(dt: number) {
     const { rig, post } = this.e;
+    if (this.takeoff && !rig.flight) (this.takeoff = false), this.fly(true);
+    if (this.docking && !rig.flight) (this.docking = false), this.sky.open && this.sky.landed();
     const f = post.fade;
     if (f !== this.fadeGoal) {
       post.fade = this.fadeGoal > f ? Math.min(this.fadeGoal, f + dt / (this.intro ? 1.6 : 0.5)) : Math.max(this.fadeGoal, f - dt / 0.22);
@@ -312,6 +467,8 @@ export class App {
     this.labels.update();
     this.panel.update(dt);
     if (!this.intro) this.ruler.update(dt), this.time.update();
+    if (this.flying) this.hud.update(dt);
+    if (this.sky.open) this.sky.dock.update(dt);
     this.tour.update(dt);
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.notice('');
 
@@ -322,17 +479,15 @@ export class App {
       const s = v.distanceTo(last) / Math.max(dt, 1e-3);
       last.copy(v);
       if (this.e.frame % 6 === 0) {
-        const c = s / C;
-        this.flightText.textContent = `Viajando ${toName(rig.flight.to.name)}, ${c > 1.5 ? `a ${big(Math.round(c), 2)} de veces la velocidad de la luz`.replace(/(\d) de veces/, '$1 veces') : `a ${num(s, 2)} km/s`}`;
+        this.flightText.textContent = this.sky.open ? 'De camino al mirador de constelaciones' : `Viajando ${toName(rig.flight.to.name)}, a ${speed(s)}`;
       }
     }
     if ((this.tick -= dt) <= 0 || this.e.frame % 40 === 0) {
       this.tick = 1;
-      const boxes = this.intro ? [] : ['#cabecera .utiles', '#cabecera .marca', '#regla', '#tiempo', '#ficha.abierta', '#recorrido.visible', '#vuelo.visible'];
+      const boxes = this.intro ? [] : ['#cabecera .utiles', '#cabecera .marca', '#regla', '#tiempo', '#ficha.abierta', '#recorrido.visible', '#vuelo.visible', '#mando', '#palanca', '.mira-nombre', '.en-cielo #cielo'];
       this.labels.avoid = document.body.classList.contains('limpia') ? [] : boxes.map((s) => document.querySelector(s)?.getBoundingClientRect()).filter((r): r is DOMRect => !!r && r.width > 0);
       // El reloj solo importa donde algo se mueve a la vista.
       const k = rig.focus.kind;
-      document.body.classList.toggle('con-ficha', this.panel.open);
       document.body.classList.toggle('sin-tiempo', rig.dist > 0.3 * LY || k === 'nebulosa' || k === 'galaxia' || k === 'púlsar');
     }
   }

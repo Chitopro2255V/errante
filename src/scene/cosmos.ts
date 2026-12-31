@@ -1,5 +1,6 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix3, Mesh, PerspectiveCamera, Points, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget, type Texture } from 'three';
-import { GAL_CENTER, GAL_NORTH, GAL_ROT, basisFor, radec } from '../core/frames';
+import { dataUrl } from '../core/data';
+import { CEL_NORTH, GAL_CENTER, GAL_NORTH, GAL_ROT, basisFor, radec } from '../core/frames';
 import { FullPass } from '../core/post';
 import type { Fact, Info, Obj } from '../core/types';
 import { KPC, MPC, PC, clamp, dist, hash, lightTime, logSmooth, num, rng, smooth } from '../core/units';
@@ -12,6 +13,8 @@ const v1 = new Vector3();
 const v2 = new Vector3();
 const v3 = new Vector3();
 const O = new Vector3();
+/** Polo norte celeste. */
+
 export const HORIZON = 14260; // Mpc: radio comóvil del universo observable
 export const TILE = 500 / 0.674; // Mpc: lado de la caja simulada
 
@@ -32,6 +35,8 @@ export class Cosmos {
   readonly structures: Obj[] = [];
   readonly mw: Gal;
   readonly horizon: Obj;
+  /** Galaxia en la que está la cámara, si está dentro de alguna. */
+  host: Gal | null = null;
   /** Densidad estelar en la posición de la cámara (0…1). */
   localDensity = 0;
   n = 0;
@@ -97,13 +102,18 @@ export class Cosmos {
         return { tagline: d.tagline, body: d.body, facts: [...facts, ...(d.facts ?? []), ...extra], related: d.related ?? ['via-lactea'], note: d.id === 'via-lactea' ? 'Modelo volumétrico. Los brazos cercanos usan datos medidos; el detalle fino es procedimental.' : 'Posición, tamaño, inclinación y tipo provienen de catálogos. El dibujo de brazos y polvo es un modelo, no una fotografía.' };
       },
     };
+    // Mirador: a media distancia del centro, un poco por encima del disco.
+    const X = new Vector3().setFromMatrix3Column(basis, 0);
+    const Z = new Vector3().setFromMatrix3Column(basis, 2);
+    const a = d.inside ?? 0.7;
+    obj.inside = { dist: R * (k.kind === 1 ? 0.22 : 0.58), dir: X.multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a)).addScaledVector(up, 0.06).normalize() };
     const g: Gal = { obj, basis, R, look: k, idx, px: 0, featured: !!d.prio };
     this.gals.set(d.id, g);
     return g;
   }
 
   async load() {
-    const [buf, meta, con] = await Promise.all([fetch('/data/galaxies.bin').then((r) => r.arrayBuffer()), fetch('/data/galaxies_meta.txt').then((r) => r.text()), fetch('/data/constellations.json').then((r) => r.json())]);
+    const [buf, meta, con] = await Promise.all([fetch(dataUrl('galaxies.bin')).then((r) => r.arrayBuffer()), fetch(dataUrl('galaxies_meta.txt')).then((r) => r.text()), fetch(dataUrl('constellations.json')).then((r) => r.json())]);
     for (const c of con as { id: string; n: string }[]) this.constellations.set(c.id, c.n);
     this.meta = meta.split('\n').map((l) => l.split('|'));
     const n = (this.n = this.meta.length);
@@ -121,7 +131,7 @@ export class Cosmos {
         const i = this.keyIdx.get(g.key);
         if (i === undefined) continue;
         const k = g.look ? { ...lookFromType(this.type[i], hash(g.key)), ...g.look } : lookFromType(this.type[i], hash(g.key));
-        this.add(g, this.position(i), (this.diam[i] / 2) * KPC, this.frame(i), look(k), i, this.meta[i][3], this.extra(i));
+        this.add(g, this.position(i), (this.diam[i] / 2) * KPC, g.pole ? this.tilt(i, ...g.pole) : this.frame(i), look(k), i, this.meta[i][3], this.extra(i));
       } else if (g.at) {
         const dir = radec(g.at[0], g.at[1]);
         const N = dir.clone().multiplyScalar(-0.82).add(new Vector3(0.3, 0.5, 0.1)).normalize();
@@ -134,6 +144,18 @@ export class Cosmos {
   }
   private position(i: number) {
     return new Vector3(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]).multiplyScalar(MPC);
+  }
+  /** Orientación medida de una galaxia concreta; corrige también la del catálogo, que usan las vistas lejanas. */
+  private tilt(i: number, pa: number, inc: number) {
+    const los = this.position(i).normalize();
+    const north = CEL_NORTH.clone().projectOnPlane(los).normalize();
+    const east = north.clone().cross(los).negate();
+    const sky = (deg: number) => north.clone().multiplyScalar(Math.cos((deg * Math.PI) / 180)).addScaledVector(east, Math.sin((deg * Math.PI) / 180));
+    const N = los.clone().multiplyScalar(-Math.cos((inc * Math.PI) / 180)).addScaledVector(sky(pa), Math.sin((inc * Math.PI) / 180)).normalize();
+    const X = sky(pa - 90).projectOnPlane(N).normalize();
+    N.toArray().forEach((c, k) => (this.nrm[i * 3 + k] = Math.round(c * 127)));
+    X.toArray().forEach((c, k) => (this.maj[i * 3 + k] = Math.round(c * 127)));
+    return basisM(X, N, X.clone().cross(N));
   }
   private frame(i: number) {
     const N = new Vector3(this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]).normalize();
@@ -278,7 +300,7 @@ export class Cosmos {
 
   // ————— Red cósmica simulada —————
   private async loadWeb() {
-    const buf = await (await fetch('/data/web.bin')).arrayBuffer();
+    const buf = await (await fetch(dataUrl('web.bin'))).arrayBuffer();
     const n = buf.byteLength / 7;
     const p16 = new Uint16Array(buf, 0, n * 3);
     const den = new Uint8Array(buf, n * 6, n);
@@ -417,6 +439,7 @@ export class Cosmos {
     // Galaxias con modelo volumétrico: las que ocupan más de unos píxeles.
     this.active.length = 0;
     this.localDensity = 0;
+    this.host = null;
     const f = rig.focus;
     const from = rig.flight?.from.obj;
     for (const g of this.gals.values()) {
@@ -437,7 +460,9 @@ export class Cosmos {
         const sech = 1 / Math.cosh(y / hz);
         const disk = g.look.kind === 1 ? 0 : Math.exp(-(r - 0.42) / 0.3) * sech * sech;
         const bulge = g.look.bulge * Math.exp(-(d / g.R) / (g.look.bulgeR * 1.5)) * 2.2;
-        this.localDensity = Math.max(this.localDensity, clamp(disk * 0.7 + bulge));
+        const local = clamp(disk * 0.7 + bulge);
+        if (!this.host || local > this.localDensity) this.host = g;
+        this.localDensity = Math.max(this.localDensity, local);
       }
     }
     this.active.sort((a, b) => b.px - a.px);
@@ -446,7 +471,7 @@ export class Cosmos {
   }
 
   /** Volúmenes de galaxias, de atrás hacia delante; `compose` mezcla cada uno antes del siguiente. */
-  renderVolumes(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (g: Gal) => void) {
+  renderVolumes(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (g: Gal, inside: number) => void) {
     const { rig, q, renderer, dpr } = this.ctx;
     let outside = 1;
     for (const g of this.gals.values()) if (g.px > 100 * dpr) outside = Math.min(outside, logSmooth(0.35, 1.7, rig.rel(g.obj.sys, null, v2).length() / g.R));
@@ -457,15 +482,16 @@ export class Cosmos {
       if (a < 0.004) continue;
       if (!g.view) {
         const big = g.featured || g.obj === rig.focus;
-        g.view = new GalaxyView(renderer, g.look, q.tier === 'alta' ? (big ? 1536 : 1024) : q.tier === 'media' ? 1024 : 768, q.steps, Math.round(150000 * q.points));
+        g.view = new GalaxyView(renderer, g.look, q.tier === 'alta' ? (big ? 1536 : 1024) : q.tier === 'media' ? 1024 : 768, q.steps, Math.round(230000 * q.points));
       }
       g.view.used = this.ctx.tex.frame;
       const d = v2.length() / g.R;
       // Con los ojos de alguien que está dentro, una galaxia es un velo tenue; desde fuera se muestra con exposición larga.
-      const expo = (0.10 + 0.90 * outside) * (0.35 + 0.65 * logSmooth(0.3, 1.6, d)) * (0.22 + 0.78 * logSmooth(0.004, 0.12, d));
+      const expo = (0.42 + 0.58 * outside) * (0.5 + 0.5 * logSmooth(0.3, 1.6, d)) * (0.22 + 0.78 * logSmooth(0.004, 0.12, d));
       const grain = logSmooth(0.05, 0.3, d) * logSmooth(60 * dpr, 320 * dpr, g.px) * 0.5;
-      g.view.render(renderer, target, cam, v2, g.basis, g.R, a, dpr, grain, expo);
-      compose(g);
+      const inside = 1 - logSmooth(0.5, 1.15, d);
+      g.view.render(renderer, target, cam, v2, g.basis, g.R, a, dpr, grain, expo, inside);
+      compose(g, inside);
     }
     this.trim();
   }

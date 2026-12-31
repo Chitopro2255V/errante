@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { GLOBULARS, M31_NEBULAE, M31_STARS } from '../src/data/andromeda';
 import { HOLES, NEBULAE, PULSARS } from '../src/data/deep';
 import { GALAXIES, MILKY_WAY, STRUCTURES } from '../src/data/galaxies';
+import { NEAR, STORY } from '../src/data/skylore';
 import { BODIES, PROBES } from '../src/data/solar';
 import { STARS } from '../src/data/stars';
 import { TOUR } from '../src/data/tour';
@@ -10,8 +12,8 @@ import { GROUPS } from '../src/ui/search';
 
 const read = (f: string) => readFileSync(`public/data/${f}`);
 const lines = (f: string) => read(f).toString('utf8').split('\n').filter(Boolean);
-const list = [...BODIES, ...PROBES, ...STARS, ...STARS.flatMap((s) => (s.companion ? [s.companion] : [])), ...GALAXIES, MILKY_WAY, ...STRUCTURES, ...HOLES, ...HOLES.flatMap((h) => (h.star ? [h.star] : [])), ...PULSARS, ...NEBULAE];
-const ids = new Set(['sol', 'universo-observable', ...list.map((o) => o.id)]);
+const list = [...BODIES, ...PROBES, ...STARS, ...STARS.flatMap((s) => (s.companion ? [s.companion] : [])), ...GALAXIES, MILKY_WAY, ...STRUCTURES, ...HOLES, ...HOLES.flatMap((h) => (h.star ? [h.star] : [])), ...PULSARS, ...NEBULAE, ...GLOBULARS, ...M31_NEBULAE, ...M31_STARS, ...M31_STARS.flatMap((s) => (s.companion ? [s.companion] : []))];
+const ids = new Set(['sol', 'universo-observable', ...list.map((o) => o.id), ...Object.keys(STORY).map((k) => `con-${k.toLowerCase()}`)]);
 
 describe('fichas', () => {
   it('no repite identificadores', () => {
@@ -23,7 +25,7 @@ describe('fichas', () => {
     expect(bad).toEqual([]);
   });
   it('recorrido, regla y buscador apuntan a lugares que existen', () => {
-    const all = [...TOUR.map((s) => s.id), ...MARKS.map((m) => m.id), ...GROUPS.flatMap((g) => g[1])];
+    const all = [...TOUR.map((s) => s.id), ...MARKS.map((m) => m.id), ...GROUPS.flatMap((g) => g[1]), ...Object.values(NEAR).flat()];
     expect(all.filter((x) => !ids.has(x))).toEqual([]);
   });
   it('cada ficha tiene lema y texto', () => {
@@ -35,7 +37,7 @@ describe('catálogos', () => {
   const stars = read('stars.bin');
   const n = stars.length / 16;
   it('las estrellas y sus nombres van a la par', () => {
-    expect(n).toBe(109400);
+    expect(n).toBe(109606);
     expect(lines('stars_meta.txt').length).toBe(n);
   });
   it('Sirio es la más brillante y está a 2.64 pársecs', () => {

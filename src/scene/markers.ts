@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, Scene, ShaderMaterial, Vector3 } from 'three';
+import { dataUrl } from '../core/data';
 import type { Obj } from '../core/types';
 import { KPC, PC, dist, lightTime, logSmooth } from '../core/units';
 import type { Ctx, Options } from './context';
@@ -18,7 +19,7 @@ export class Markers {
   cnames: string[] = [];
   constructor(private ctx: Ctx) {}
   async load(systems: StarSystems, pulsars: Pulsars) {
-    const [b, m] = await Promise.all([fetch('/data/clusters.bin').then((r) => r.arrayBuffer()), fetch('/data/clusters_meta.txt').then((r) => r.text()), systems.ready]);
+    const [b, m] = await Promise.all([fetch(dataUrl('clusters.bin')).then((r) => r.arrayBuffer()), fetch(dataUrl('clusters_meta.txt')).then((r) => r.text()), systems.ready]);
     const f = new Float32Array(b);
     const n = f.length / 4;
     this.cnames = m.trim().split('\n');

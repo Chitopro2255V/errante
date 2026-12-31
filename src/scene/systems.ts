@@ -1,4 +1,5 @@
 import { AdditiveBlending, DoubleSide, Mesh, PerspectiveCamera, Quaternion, RingGeometry, Scene, ShaderMaterial, Vector3 } from 'three';
+import { dataUrl } from '../core/data';
 import { KeplerOrbit, toD2000 } from '../core/ephem';
 import { basisFor, bodyQuat, radec } from '../core/frames';
 import { LOGDEPTH_FRAG, LOGDEPTH_VERT } from '../core/glsl';
@@ -55,7 +56,7 @@ export class StarSystems {
     this.ready = new Promise((r) => (this.done = r));
   }
   async load() {
-    const [meta, exo] = await Promise.all([fetch('/data/stars_meta.txt').then((r) => r.text()), fetch('/data/exoplanets.json').then((r) => r.json())]);
+    const [meta, exo] = await Promise.all([fetch(dataUrl('stars_meta.txt')).then((r) => r.text()), fetch(dataUrl('exoplanets.json')).then((r) => r.json())]);
     this.meta = meta.split('\n');
     this.exo = exo;
     this.meta.forEach((l, i) => {
@@ -72,6 +73,11 @@ export class StarSystems {
   }
 
   // ————— Nombres y fichas —————
+  /** Nombre que lleva su ficha: el español si la estrella tiene una propia. */
+  nameOf(i: number): string {
+    for (const s of this.systems.values()) if (s.hyg === i) return s.root.name;
+    return this.starName(i);
+  }
   starName(i: number): string {
     const m = this.meta[i].split('|');
     if (m[3]) return m[3];
@@ -155,8 +161,8 @@ export class StarSystems {
       info: () => ({
         tagline: d?.tagline ?? (x ? `${kind.tagline} con ${x[8].length === 1 ? 'un planeta conocido' : `${x[8].length} planetas conocidos`}` : kind.tagline),
         body: d?.body ?? [kind.body], facts,
-        related: [...sys.stars.slice(1).map((s) => s.obj.id), ...sys.planets.map((q) => q.obj.id), ...(d?.related ?? ['sol'])],
-        note: d?.R || x?.[4] ? undefined : 'Temperatura, radio y luminosidad estimados a partir del color y el brillo medidos.',
+        related: [...sys.stars.slice(1).map((s) => s.obj.id), ...sys.planets.map((q) => q.obj.id), ...(d?.related ?? ['sol']), ...(meta?.[6] && !d?.at ? [`con-${meta[6].toLowerCase()}`] : [])],
+        note: meta?.[9] ? 'No tiene una distancia bien medida: aquí se estima por su tipo espectral, y de ella dependen el radio y la luminosidad.' : d?.R || x?.[4] ? undefined : 'Temperatura, radio y luminosidad estimados a partir del color y el brillo medidos.',
       }),
     };
     sys.root = root;
@@ -277,12 +283,14 @@ export class StarSystems {
     }
     return undefined;
   }
+  /** Estrellas destacadas de otras galaxias. */
+  readonly guests: Obj[] = [];
   /** Permite que otras capas (agujeros negros con compañera) registren sistemas. */
   addHost(d: StarData, pos: Vector3): Sys {
     return this.create(d.id, pos, d.hip ? this.byHip.get(d.hip) ?? -1 : -1, undefined, d);
   }
   featuredObjs(): Obj[] {
-    return STARS.map((d) => this.systems.get(d.id)?.root).filter((o): o is Obj => !!o);
+    return [...STARS.map((d) => this.systems.get(d.id)?.root).filter((o): o is Obj => !!o), ...this.guests];
   }
   sysOf(o: Obj) {
     return this.rootOf.get(o);

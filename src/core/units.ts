@@ -54,6 +54,14 @@ export function dist(km: number, sig = 3): string {
   return `${big(ly, sig)} de años luz`;
 }
 
+/** Velocidad (km/s): en veces la de la luz cuando se le acerca o la supera. */
+export function speed(kms: number): string {
+  const c = kms / 299_792.458;
+  if (c < 0.1) return `${num(kms, 2)} km/s`;
+  const n = big(c, 2);
+  return `${n} ${/ill/.test(n) ? 'de ' : ''}${n === '1' ? 'vez' : 'veces'} la luz`;
+}
+
 /** Tiempo que tarda la luz en recorrer una distancia. */
 export function lightTime(km: number): string {
   const s = km / 299_792.458;

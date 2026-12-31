@@ -4,7 +4,8 @@ import { BLACKBODY } from '../core/glsl';
 import { FullPass } from '../core/post';
 import type { Fact, Obj } from '../core/types';
 import { PC, dist, gauss, hash, lightTime, logSmooth, rng } from '../core/units';
-import { DEEP_NOTE, NEBULAE, type NebulaData } from '../data/deep';
+import { GLOBULARS } from '../data/andromeda';
+import { DEEP_NOTE, NEBULAE, NEB_TYPE, type NebulaData } from '../data/deep';
 import type { Ctx } from './context';
 import { basisM } from './cosmos';
 import { noise3D } from './noise3d';
@@ -54,6 +55,9 @@ vec4 field(vec3 p){
   } else if(uMode==3){
     float d=smoothstep(.40,.86,a.r*.6+b.r*.4+.08)*env; float st=.35+1.1*pow(N(q*vec3(.8,3.4,.8)+a.rgb*.3).g,2.);
     e=mix(uC0,uC1,d)*d*st*(.35+1.8*exp(-r*2.6))*.62; k=d*.25;
+  } else if(uMode==6){
+    // Cúmulo globular: el resplandor de las estrellas que no se separan.
+    float x=r/.055; e=mix(uC0,uC1,exp(-r*9.))*(.9/pow(1.+x*x,1.35)+.010*(1.-r))*env;
   } else {
     float ax=p.y, wob=(b.r-.5)*.05; vec3 h=vec3(0.);
     float l1=length(vec3(p.x*2.7,(abs(ax)-.20)*2.1,p.z*2.7)), l2=length(p*vec3(3.,2.0,3.)+wob*5.), l3=length(vec3(p.x*1.6,ax*2.9,p.z*1.6));
@@ -83,10 +87,9 @@ export class Nebulae {
       tN: { value: null }, uRot: { value: new Matrix3() }, uCam: { value: new Vector3() }, uTan: { value: new Vector2() }, uC0: { value: new Vector3() }, uC1: { value: new Vector3() }, uC2: { value: new Vector3() },
       uSeed: { value: 0 }, uDens: { value: 1 }, uDust: { value: 0 }, uGain: { value: 1 }, uAlpha: { value: 1 }, uTime: { value: 0 }, uMode: { value: 0 },
     }, { blend: 'premul', defines: { STEPS: Math.round(ctx.q.steps * 0.95) } });
-    for (const d of NEBULAE) this.add(d);
+    for (const d of [...NEBULAE, ...GLOBULARS]) this.add(d);
   }
-  private add(d: NebulaData) {
-    const pos = radec(d.at[0], d.at[1]).multiplyScalar(d.at[2] * PC);
+  add(d: NebulaData, pos = radec(d.at[0], d.at[1]).multiplyScalar(d.at[2] * PC)): Obj {
     const los = pos.clone().normalize();
     const [a, b] = basisFor(los);
     const planet = d.mode === 1 || d.mode === 5;
@@ -97,11 +100,12 @@ export class Nebulae {
     const R = d.r * PC;
     const D = pos.length();
     const obj: Obj = {
-      id: d.id, name: d.name, kind: d.kind === 'cúmulo' ? 'cúmulo' : 'nebulosa', sys: pos, loc: new Vector3(), radius: R, view: d.view ?? (planet ? 2.3 : 2.05), near: 0.02, up: b.clone(), color: `rgb(${d.c0.map((x) => Math.round(255 * (0.45 + 0.55 * x))).join(',')})`, alias: d.alias,
+      id: d.id, name: d.name, kind: d.kind === 'cúmulo' || d.kind === 'globular' || d.kind === 'asociación' ? 'cúmulo' : 'nebulosa', sys: pos, loc: new Vector3(), radius: R, view: d.view ?? (planet ? 2.3 : 2.05), near: 0.02, up: b.clone(), color: `rgb(${d.c0.map((x) => Math.round(255 * (0.45 + 0.55 * x))).join(',')})`, alias: d.alias,
       arrive: { dir: los.clone().multiplyScalar(-1).addScaledVector(a, 0.22).addScaledVector(b, 0.16).normalize() },
+      inside: { dist: R * (d.kind === 'globular' ? 0.3 : 0.6), dir: los.clone().multiplyScalar(-1).addScaledVector(a, 0.5).addScaledVector(b, 0.12).normalize() },
       label: { prio: d.prio, min: R * 0.7, max: (d.max ?? 3500 + d.r * 60) * PC },
       info: () => ({
-        tagline: d.tagline, body: d.body, facts: [['Tipo', d.kind === 'emisión' ? 'Nebulosa de emisión' : d.kind === 'planetaria' ? 'Nebulosa planetaria' : d.kind === 'supernova' ? 'Remanente de supernova' : 'Cúmulo abierto'], ...(d.facts.some((f) => f[0] === 'Distancia') ? [] : ([['Distancia', dist(D)]] as Fact[])), ['La luz que vemos salió hace', lightTime(D)], ...d.facts],
+        tagline: d.tagline, body: d.body, facts: [['Tipo', NEB_TYPE[d.kind]], ...(d.facts.some((f) => f[0] === 'Distancia') ? [] : ([['Distancia', dist(D)]] as Fact[])), ['La luz que vemos salió hace', lightTime(D)], ...d.facts],
         related: d.related, note: DEEP_NOTE[d.kind],
       }),
     };
@@ -109,13 +113,33 @@ export class Nebulae {
     const count = d.stars ?? (d.central ? 1 : 0);
     if (count) this.makeStars(n, count);
     this.list.push(n);
+    return obj;
   }
   /** Estrellas jóvenes dentro de la nebulosa (o la enana central en las planetarias). */
   private makeStars(n: Neb, count: number) {
     const r = rng(hash(n.d.id));
     const p = new Float32Array(count * 3);
     const t = new Float32Array(count * 2);
+    const ball = n.d.kind === 'globular';
+    const young = n.d.kind === 'asociación';
     for (let i = 0; i < count; i++) {
+      if (ball) {
+        // Perfil de Plummer truncado; casi todas son viejas y anaranjadas, con unas pocas azules de rama horizontal.
+        const R = Math.min(0.98, 0.075 / Math.sqrt(Math.max(1e-6, r() ** (-2 / 3) - 1)));
+        const c = 2 * r() - 1;
+        const a = r() * 2 * Math.PI;
+        const s = Math.sqrt(1 - c * c) * R;
+        p.set([s * Math.cos(a), c * R, s * Math.sin(a)], i * 3);
+        const k = r();
+        t.set(k < 0.05 ? [9500 + 4000 * r(), 0.32 + 0.2 * r()] : k < 0.16 ? [3700 + 700 * r(), 0.45 + 0.75 * r() ** 3] : [4900 + 1300 * r(), 0.05 + 0.24 * r() ** 2], i * 2);
+        continue;
+      }
+      if (young) {
+        const c = Math.floor(r() * 7);
+        p.set([Math.sin(c * 2.4) * 0.26 + gauss(r) * 0.13, Math.cos(c * 1.7) * 0.34 + gauss(r) * 0.16, gauss(r) * 0.09], i * 3);
+        t.set(r() < 0.07 ? [3600, 0.5 + 0.8 * r()] : [13000 + 24000 * r(), 0.16 + 1.7 * r() ** 4], i * 2);
+        continue;
+      }
       const s = i < 5 ? 0.02 : 0.16 + 0.12 * r();
       if (!n.d.central) p.set([gauss(r) * s, gauss(r) * s * 0.8, gauss(r) * s + 0.12], i * 3);
       t.set([n.d.central ? 40000 : i < 6 ? 32000 : 5000 + 22000 * r() * r(), n.d.central ? 1.4 : i < 6 ? 2.6 : 0.25 + 1.3 * r() ** 3], i * 2);

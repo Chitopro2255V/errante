@@ -64,7 +64,43 @@ def write_bin(name, *arrays):
 
 
 # ------------------------------------------------------------------ estrellas
-rows = [r for r in csv.DictReader(open(SRC / "hyg.csv")) if float(r["dist"]) < 99999 and r["proper"] != "Sol"]
+def guess_distance(r):
+    """Distancia (pc) de una estrella visible sin paralaje fiable, por su tipo espectral y su luminosidad."""
+    known = {"26220": 412, "26221": 412}  # Trapecio de Orión
+    if r["hip"] in known:
+        return known[r["hip"]]
+    sp, m = r["spect"], float(r["mag"])
+    t = sp[:1]
+    if re.search(r"Ia-?0|Ia\+", sp):
+        M = -8.6
+    elif "Ia" in sp:
+        M = -7.0
+    elif "Ib" in sp or "I" in sp and "II" not in sp and "IV" not in sp:
+        M = -5.4
+    elif "II" in sp and "III" not in sp:
+        M = -3.0
+    elif "III" in sp:
+        M = {"O": -5.4, "B": -3.4, "A": 0.0, "F": 1.0}.get(t, 0.3)
+    else:
+        M = {"O": -5.0, "B": -2.6, "A": 1.3, "F": 3.0, "G": 4.8, "W": -4.5, "C": -2.2}.get(t, 1.0)
+    d = 500.0
+    for _ in range(40):  # Extinción media de 0.7 magnitudes por kilopársec.
+        d = 10 ** ((m - M + 5 - 0.7 * d / 1000) / 5)
+    return min(max(d, 30), 3500)
+
+
+rows = []
+for r in csv.DictReader(open(SRC / "hyg.csv")):
+    if r["proper"] == "Sol":
+        continue
+    if float(r["dist"]) >= 99999:
+        # Sin distancia medida solo se guardan las que se ven a simple vista: sin ellas faltarían trazos de constelaciones.
+        if float(r["mag"]) > 6.5:
+            continue
+        d = guess_distance(r)
+        k = d / float(r["dist"])
+        r.update({c: float(r[c]) * k for c in "xyz"}, dist=d, absmag=float(r["mag"]) - 5 * math.log10(d / 10), guess="~")
+    rows.append(r)
 rows.sort(key=lambda r: float(r["mag"]))
 pos = eq_to_world([[float(r["x"]), float(r["y"]), float(r["z"])] for r in rows])
 absmag = np.array([float(r["absmag"]) for r in rows])
@@ -82,7 +118,7 @@ write_bin("stars.bin", pos.astype("<f4"), np.round(absmag * 1000).astype("<i2"),
 hip_index = {int(r["hip"]): i for i, r in enumerate(rows) if r["hip"]}
 hd_index = {int(r["hd"]): i for i, r in enumerate(rows) if r["hd"]}
 (OUT / "stars_meta.txt").write_text("\n".join(
-    "|".join([r["hip"], r["hd"], r["gl"].replace(" ", ""), r["proper"], r["bayer"], r["flam"], r["con"], r["spect"], r["rv"].rstrip("0").rstrip(".")])
+    "|".join([r["hip"], r["hd"], r["gl"].replace(" ", ""), r["proper"], r["bayer"], r["flam"], r["con"], r["spect"], r["rv"].rstrip("0").rstrip("."), *([r["guess"]] if "guess" in r else [])])
     for r in rows))
 print("estrellas", len(rows))
 named = {r["proper"]: i for i, r in enumerate(rows) if r["proper"]}

@@ -1,0 +1,52 @@
+{
+ "nativos": { "chinese/027": "星宿", "chinese/089": "龟", "chinese/162": "平" },
+ "pronunciacion": { "chinese/027": "Xīngxiù", "chinese/089": "Guī", "chinese/099": "Hǔbēn", "chinese/105": "Jīshī", "chinese/162": "Píng", "chinese/185": "Shéngōng", "chinese/192": "Shuǐwěi", "chinese/205": "Tàizūn", "chinese/224": "Tiānhuáng", "chinese/235": "Tiānláo", "chinese/304": "Zhīnǚ" },
+ "chinese": {
+  "001": "Red", "008": "Aventador", "015": "Cabeza velluda", "017": "Muchacha",
+  "019": "Muralla derecha del Palacio Supremo", "020": "Muralla izquierda del Palacio Supremo", "021": "Muralla derecha del Mercado Celestial", "022": "Muralla izquierda del Mercado Celestial",
+  "032": "Muralla derecha del Recinto Púrpura", "033": "Muralla izquierda del Recinto Púrpura",
+  "038": "Mortero roto", "044": "Persia", "046": "Estandarte de tres estrellas", "047": "Letrina", "050": "Gran patio de los carruajes", "052": "Mercado de mercancías", "054": "Mano de mortero", "055": "Mano de mortero", "056": "Changsha", "057": "Casa de huéspedes", "058": "Séquito", "059": "Séquito", "064": "Estera del emperador", "067": "Cazo para líquidos", "068": "Juicios", "069": "Expedición de castigo",
+  "072": "Tumba", "076": "Mancha blanca cercana", "078": "Fu Yue", "080": "Mástil del dosel", "084": "Cerradura", "088": "Fuego de señales", "090": "Mar y montaña", "091": "Roca del mar", "093": "Tambor del río", "094": "Grulla", "098": "Cazo para grano", "099": "Guardaespaldas del emperador", "100": "Calabaza buena", "102": "Eunuco de la corte", "103": "Pájaro de fuego", "109": "Manchas blancas",
+  "111": "Terraza de la clepsidra", "112": "Cerrojo", "114": "Quien recomienda a los virtuosos", "119": "Intérpretes de nueve dialectos", "120": "Enseña de la taberna", "127": "Barcas y lago", "131": "Capitán de la guardia", "133": "El anciano", "137": "Jade del vestido", "138": "Perlas del vestido", "139": "Piedra de afilar", "140": "Mercado de joyas", "142": "Seis Jia", "144": "Vientre del caballo", "145": "Cola del caballo", "147": "Salón de la gloria", "148": "Barco del sur",
+  "152": "Cocina interior", "153": "Escalones interiores", "155": "Biombo interior", "159": "Lecho de la mujer", "160": "Secretaria de palacio", "162": "Juicio", "164": "Biombo", "168": "General de carros y caballería",
+  "175": "Tres Excelencias", "176": "Tres Excelencias", "178": "Tres grandes maestros", "179": "Tres escalones", "180": "Secretario real", "181": "Oficiales jóvenes", "182": "Vientre de la serpiente", "183": "Cabeza de la serpiente", "184": "Cola de la serpiente", "185": "Vestidor", "192": "Agua que corre torcida", "195": "Deidad de los monstruos", "196": "Juez del rango", "197": "Juez de la vida", "198": "Juez de la fortuna y el desastre", "194": "Juez de lo correcto y lo malo",
+  "202": "Guardián del Sol", "203": "El primer Gran Uno", "204": "Príncipe heredero", "205": "Realeza", "207": "Recodo celestial", "213": "Barco celestial", "218": "Lonas de campaña", "227": "Juez de la edad de los animales", "236": "Murallas celestiales", "237": "Juez de la nobleza", "238": "Despensa celestial", "244": "Templo del dios de la tierra", "245": "Campos celestiales", "246": "Campos celestiales", "248": "El Gran Uno celestial", "249": "Fuerza Yin celestial", "250": "Almiares", "251": "Manantial celestial", "257": "Carnicería", "258": "Oficial de obras", "259": "Oficial de suministros", "260": "Maestro de obras", "261": "Cocina exterior", "262": "Biombo exterior", "263": "Wang Liang",
+  "267": "Asientos interiores de los cinco emperadores", "272": "Xi Zhong", "273": "Estanque de la armonía", "275": "Cucharón pequeño", "278": "Xuanyuan", "280": "Hacha de guerra", "281": "Puerta de Yang", "282": "Gallo salvaje", "283": "Ujier de la corte", "286": "Oficial de los pastos", "292": "Damas de la corte", "294": "Susurro", "296": "Zaofu", "299": "Indicador que titila", "300": "Asistente", "303": "Pasador derecho del carruaje", "304": "La tejedora", "305": "Pasador izquierdo del carruaje", "306": "Trípode de los Zhou", "308": "Pilares", "309": "Pilares", "310": "Oficial de los archivos", "315": "Oficial del bosque"
+ },
+ "indian": {
+  "N01": "Los médicos gemelos de los dioses", "N02": "La que lleva", "N03": "Las nodrizas de Kartikeya", "N04": "La rojiza", "N05": "La cabeza del ciervo", "N06": "La húmeda", "N07": "Los que devuelven los bienes", "N08": "El que nutre", "N09": "El abrazo", "N10": "La generosa", "N11": "La primera rojiza", "N12": "La segunda rojiza", "N13": "La mano", "N14": "La brillante", "N15": "La independiente", "N16": "La de dos ramas", "N17": "La que sigue a Radha", "N18": "La mayor", "N19": "La raíz", "N20": "La primera invencible", "N21": "La segunda invencible", "N22": "La oreja", "N23": "La más famosa", "N24": "Los cien remedios", "N25": "Los primeros pies benditos", "N26": "Los segundos pies benditos", "N27": "La próspera", "N28": "La victoriosa"
+ },
+ "japanese_moon_stations": {
+  "01": "Cuerno", "02": "Cuello", "03": "Raíz", "04": "Cámara", "05": "Corazón", "06": "Cola", "07": "Cesta", "08": "Cucharón", "09": "Buey", "10": "Mujer", "11": "Vacío", "12": "Tejado", "13": "Sala", "14": "Muro", "15": "Zancada", "16": "Colina", "17": "Estómago", "18": "Lugar de parada", "19": "Red", "20": "Hocico de tortuga", "21": "Investigador", "22": "Pozo", "23": "Ogro", "24": "Sauce", "25": "Estrellas", "26": "Red extendida", "27": "Alas", "28": "Travesaño del carro"
+ },
+ "boorong": {
+  "Wjl": "Tortuga de cuello largo", "Yur": "Cacatúa de cola de abanico", "Kul": "Los dos muchachos", "Lnk": "Las muchachas", "Pur": "Canguro rojo", "Bun": "Zarigüeya de cola anillada", "Djt": "Loro de rabadilla roja", "War": "Cuervo", "Cwr": "La esposa del cuervo", "Ydk": "Egotelo, el chotacabras búho", "Tbg": "Hakea con pájaros", "Bbg": "Chorlito de rodillas rojas", "Krk": "Cernícalo australiano", "Nln": "Talégalo", "Unu": "Lagarto jacky", "Kts": "Grulla brolga hembra", "Ktc": "Grulla brolga macho", "Otc": "El gran pez", "Wpl": "Águila audaz", "Cwp": "La esposa del águila", "Tch": "Emú", "Tot": "Lori de corona púrpura", "Mar": "Hormiga de la carne", "Wrn": "La galaxia", "Wkr": "Alondra cantora", "Gel": "Cacatúa rosada", "Col": "Hormiga", "Won": "Bumerán", "Min": "Serpiente con melena"
+ },
+ "hawaiian_starlines": {
+  "KOM": "El achicador de canoa de Makaliʻi", "KHK": "El juego del cordel", "MAK": "Los ojos del jefe", "MEE": "La voz de la alegría", "NAH": "Los siete", "IWI": "La columna vertebral", "MAN": "El sedal del jefe", "NAV": "Triángulo del navegante", "LUP": "La cometa de Kawelo", "IWA": "El jefe fragata", "HAN": "La que cuida la Luna", "NAK": "Los que señalan", "KAO": "Leo"
+ },
+ "tukano": {
+  "001": "Jararaca", "002": "Armadillo", "003": "Camarón", "004": "Pez jacundá", "005": "Jaguar", "006": "Grupo de estrellas", "007": "Moquém, la parrilla de ahumar", "008": "Mango de azuela", "009": "Garza", "010": "Tortuga", "011": "Serpiente"
+ },
+ "tongan": {
+  "001": "Pato salvaje del sur", "002": "Dos hombres", "003": "Pato salvaje", "004": "Percha de palomas", "005": "Pato salvaje grande", "006": "Cima del montículo", "007": "Sarta de peces", "008": "Punta de tierra del pato", "009": "Dos porteadores", "010": "Nube de ʻUvea", "011": "Ala de Tafahi"
+ },
+ "sami": {
+  "001": "Sarva, el alce", "002": "El arco y la flecha de Favdna", "003": "Los hijos de Galla", "004": "El soporte del cielo", "005": "Favdna, el cazador", "006": "El corredor", "007": "Estrella de la mañana", "008": "Jauría de perros", "009": "Galla", "010": "Los esquiadores"
+ },
+ "maori": {
+  "001": "Taki-o-Autahi", "002": "Te Taura-o-te-waka-o-Tamarereti", "003": "Tau-toro", "004": "La gran canoa de Tama Rereti", "005": "Matakarehu", "006": "La vela de Tainui"
+ },
+ "norse": {
+  "001": "El dedo del pie de Aurvandil", "002": "La boca del lobo", "003": "Los pescadores", "004": "El carro de la mujer", "005": "El carro del hombre", "006": "El campo de batalla de los Asar"
+ },
+ "mongolian": {
+  "001": "El arco y la flecha", "002": "La mujer de las cinco estrellas", "003": "Los siete budas", "004": "Los tres ciervos"
+ },
+ "blackfoot": {
+  "001": "Los siete hermanos y su hermana", "002": "Jefe Ceniza y Atascado Atrás", "003": "Los dedos del Hombre Araña", "004": "La tienda del Hombre Araña"
+ },
+ "asterismos": {
+  "BDr": "El Carro", "LDr": "El Carro Menor", "STr": "Triángulo de verano", "WTr": "Triángulo de invierno", "SpT": "Triángulo de primavera", "WHx": "Hexágono de invierno", "GSP": "Gran Cuadrado de Pegaso", "GDi": "Gran Diamante", "NCr": "Cruz del Norte", "FCr": "Falsa Cruz", "DCr": "Cruz del Diamante", "WAs": "La W", "KSt": "La Clave de Hércules", "OrB": "Cinturón de Orión", "OrS": "Espada de Orión", "Tea": "La Tetera", "Mlk": "El Cazo de Leche", "Sic": "La Hoz", "Kit": "La Cometa", "Sal": "La Vela", "Cir": "El Círculo de Piscis", "HHy": "Cabeza de Hidra", "HDr": "Cabeza del Dragón", "HWl": "Cabeza de la Ballena", "HSr": "Cabeza de la Serpiente", "Goa": "Las Cabritas", "Urn": "El Cántaro de Acuario", "FHA": "El Anzuelo", "JbC": "El Ataúd de Job", "VTa": "La V de Tauro", "CoH": "El Perchero", "GoP": "Los Guardianes del Polo", "Ptr": "Los Punteros"
+ }
+}

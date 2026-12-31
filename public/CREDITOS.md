@@ -9,14 +9,36 @@ El uso no es comercial. Dos mapas, los de Plutón y Caronte, solo permiten ese u
 
 | Datos | Fuente | Licencia | Cambios |
 | --- | --- | --- | --- |
-| 109,400 estrellas | HYG Database 4.1, de David Nash (Hipparcos, Yale Bright Star, Gliese). https://github.com/astronexus/HYG-Database | CC BY-SA 4.0 | Selección, conversión a coordenadas eclípticas y formato binario |
+| 109,606 estrellas | HYG Database 4.1, de David Nash (Hipparcos, Yale Bright Star, Gliese). https://github.com/astronexus/HYG-Database | CC BY-SA 4.0 | Selección, conversión a coordenadas eclípticas y formato binario |
 | 10,182 galaxias | OpenNGC, de Mattia Verga. https://github.com/mattiaverga/OpenNGC | CC BY-SA 4.0 | Selección y conversión; distancia calculada a partir del corrimiento al rojo o de medidas publicadas |
 | 3,803 sistemas con planetas | Open Exoplanet Catalogue. https://github.com/OpenExoplanetCatalogue/open_exoplanet_catalogue | MIT | Resumen de campos |
-| Líneas de las constelaciones | Stellarium, cultura del cielo moderna. https://github.com/Stellarium/stellarium | CC BY-SA 4.0 | Conversión a índices de estrellas; nombres en español |
+| Constelaciones de 14 tradiciones | Stellarium. https://github.com/Stellarium/stellarium | CC BY-SA 4.0 | Conversión a índices de estrellas; nombres en español. Autores, más abajo |
 | Púlsares | Catálogo ATNF (Manchester y colaboradores, 2005), en la versión de SevenSpheres. https://github.com/SevenSpheres/atnf-pulsars | CC BY 4.0 | Conversión de coordenadas |
 | Cúmulos abiertos | Unified Cluster Catalogue (Perren y colaboradores, 2023) | CC BY 4.0 | Conversión de coordenadas |
 
-Los archivos de `data/` derivados de fuentes CC BY-SA 4.0 (`stars.bin`, `stars_meta.txt`, `galaxies.bin`, `galaxies_meta.txt`, `constellations.json`) se comparten con esa misma licencia.
+Los archivos de `data/` derivados de fuentes CC BY-SA 4.0 (`stars.bin`, `stars_meta.txt`, `galaxies.bin`, `galaxies_meta.txt`, `constellations.json` y la carpeta `cielos/`) se comparten con esa misma licencia.
+
+
+## Constelaciones
+
+Los trazos y los nombres proceden de las culturas del cielo de Stellarium, versión 2d80ce70. Los nombres en español parten de las traducciones de Stellarium, con correcciones propias. Las historias de las 88 oficiales están escritas para este proyecto.
+
+| Tradición | Autores | Licencia |
+| --- | --- | --- |
+| Las 88 oficiales y figuras populares, trazos | Equipo de Stellarium | CC BY-SA 4.0 |
+| Las 88 oficiales, dibujos | Johan Meuris | Free Art License 1.3 |
+| China | Karrie Berglund, a partir de los mapas del Museo del Espacio de Hong Kong; Sun Shuwei | CC BY-SA |
+| India védica | Tanmoy Saha, Vishvas Vasuki y la comunidad sanskrit-coders | CC BY-SA |
+| Japón | Alexander Wolf | CC BY-SA |
+| Boorong, trazos y dibujos | John Morieson y Alex Cherney | CC BY-SA |
+| Hawái, trazos y dibujos | Darren Kamalu, Christopher Blake y estudiantes de Kamehameha Schools Kapālama; dibujos de Kealoha Kaneakua | CC BY-SA |
+| Tukano | Walmir Thomazi Cardoso | CC BY-SA |
+| Maorí y Tonga | Dan Smale | CC BY-SA |
+| Sami y nórdica | Jonas Persson | CC BY-SA |
+| Mongolia | Anthony Lagain y Batiste Rousseau | CC BY-SA |
+| Pies negros | Doina Bucur | CC BY-SA |
+
+Los dibujos se redujeron de tamaño y se muestran teñidos de azul sobre el cielo.
 
 
 ## Cálculo

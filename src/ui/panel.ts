@@ -2,7 +2,7 @@ import type { Atlas } from '../atlas';
 import { KIND_NAME, ofName, toName } from '../atlas';
 import type { Obj } from '../core/types';
 import type { Engine } from '../engine';
-import { h, icon } from './dom';
+import { h, icon, type Icon } from './dom';
 import { sizeFigure } from './size';
 
 /** Ficha del objeto seleccionado. Lateral en escritorio, hoja inferior en el teléfono. */
@@ -11,12 +11,14 @@ export class Panel {
   obj: Obj | null = null;
   open = false;
   onTravel?: (o: Obj) => void;
+  onEnter?: (o: Obj) => void;
   onChange?: () => void;
   onNotice?: (t: string) => void;
   private title = h('h2', { id: 'ficha-titulo', tabindex: -1 });
   private kind = h('p', { class: 'ficha-clase' });
   private tag = h('p', { class: 'ficha-lema' });
   private go: HTMLButtonElement;
+  private enter: HTMLButtonElement;
   private body = h('div', { class: 'ficha-texto' });
   private fig = h('div');
   private facts = h('dl');
@@ -30,12 +32,13 @@ export class Panel {
 
   constructor(private e: Engine, private atlas: Atlas) {
     this.go = h('button', { class: 'principal', type: 'button', onclick: () => this.obj && this.onTravel?.(this.obj) });
+    this.enter = h('button', { class: 'secundario', type: 'button', onclick: () => this.obj && this.onEnter?.(this.obj) });
     const copy = h('button', { class: 'icono', type: 'button', 'aria-label': 'Copiar enlace a este lugar', title: 'Copiar enlace', onclick: () => void this.copy() }, icon('enlace'));
     const close = h('button', { class: 'icono', type: 'button', 'aria-label': 'Cerrar la ficha', title: 'Cerrar', onclick: () => this.hide() }, icon('cerrar'));
     const grip = h('button', { class: 'asa', type: 'button', 'aria-label': 'Desplegar o recoger la ficha', onclick: () => this.setTall(!this.tall) });
     this.scroll = h('div', { class: 'ficha-cuerpo' }, this.body, this.fig, this.facts, this.rel, this.note);
     this.el = h('aside', { id: 'ficha', 'aria-labelledby': 'ficha-titulo', inert: true },
-      grip, h('header', {}, h('div', { class: 'ficha-botones' }, copy, close), this.title, this.kind, this.tag, this.go), this.scroll);
+      grip, h('header', {}, h('div', { class: 'ficha-botones' }, copy, close), this.title, this.kind, this.tag, h('div', { class: 'ficha-acciones' }, this.go, this.enter)), this.scroll);
     let y0 = 0;
     this.el.addEventListener('touchstart', (ev) => (y0 = ev.touches[0].clientY), { passive: true });
     this.el.addEventListener('touchend', (ev) => {
@@ -73,7 +76,7 @@ export class Panel {
     this.title.classList.toggle('largo', o.name.length > 16);
     const host = o.parent && o.kind !== 'planeta' && o.kind !== 'enano' ? this.atlas.get(o.parent)?.name : '';
     this.kind.textContent = host ? `${kind} ${ofName(host)}` : kind;
-    this.kind.hidden = i.tagline.toLowerCase().startsWith(kind.toLowerCase());
+    this.kind.hidden = i.tagline.toLowerCase().startsWith(kind.toLowerCase()) || (o.kind === 'constelación' && !i.tagline.startsWith('En latín'));
     this.tag.textContent = i.tagline;
     this.body.replaceChildren(...i.body.map((t) => h('p', {}, t)));
     this.fig.replaceChildren(...[sizeFigure(o)].filter((x): x is HTMLElement => !!x));
@@ -102,12 +105,32 @@ export class Panel {
       this.onChange?.();
     }
   }
+  private acts = '';
+  /** Textos de los dos botones; vacío, sin botón. */
+  private act(go: string, enter: string, i: Icon) {
+    const k = `${go}|${enter}|${i}`;
+    if (k === this.acts) return;
+    this.acts = k;
+    this.go.hidden = !go;
+    this.go.textContent = go;
+    this.enter.hidden = !enter;
+    this.enter.replaceChildren(icon(i), enter);
+  }
   /** El botón de viaje solo aparece si aún no estamos ahí. */
   sync() {
     const { rig } = this.e;
-    const here = this.obj === rig.focus;
-    this.go.hidden = here;
-    if (!here && this.obj) this.go.textContent = `Viajar ${toName(this.obj.name)}`;
+    if (this.obj?.kind === 'constelación') {
+      const { sky } = this.e;
+      const own = sky.sel?.obj === this.obj;
+      const one = sky.byId(this.obj.id)?.stars.length === 1;
+      this.act(own && sky.open ? '' : 'Verla en el cielo', one || (own && sky.aside) ? '' : 'Verla de lado', 'cielo');
+      return;
+    }
+    const o = this.obj;
+    const here = o === rig.focus;
+    const within = here && rig.within;
+    const into = !o?.inside ? '' : o.kind === 'galaxia' ? 'Entrar en la galaxia' : o.kind === 'cúmulo' ? 'Volar entre sus estrellas' : 'Entrar en la nebulosa';
+    this.act(within ? (o!.kind === 'cúmulo' ? 'Verlo desde fuera' : 'Verla desde fuera') : here || !o ? '' : `Viajar ${toName(o.name)}`, within ? '' : into, 'volar');
   }
   hide() {
     if (!this.open) return;
@@ -121,6 +144,7 @@ export class Panel {
   update(dt: number) {
     if (!this.open || !this.obj || (this.acc += dt) < 0.5) return;
     this.acc = 0;
+    this.sync();
     const f = this.obj.info().facts;
     f.forEach(([, val], i) => {
       if (this.dds[i] && this.dds[i].textContent !== val) this.dds[i].textContent = val;

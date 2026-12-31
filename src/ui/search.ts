@@ -4,6 +4,7 @@ import { h, icon } from './dom';
 export const GROUPS: [string, string[]][] = [
   ['Sistema solar', ['sol', 'tierra', 'luna', 'marte', 'jupiter', 'saturno', 'pluton', 'europa', 'titan', 'voyager1']],
   ['Estrellas', ['alfa-centauri', 'sirio', 'betelgeuse', 'rigel', 'polaris', 'eta-carinae', 'stephenson-2-18']],
+  ['Constelaciones', ['con-ori', 'con-uma', 'con-cas', 'con-sco', 'con-cru', 'con-cyg', 'con-leo']],
   ['Otros mundos', ['trappist-1', 'proxima-centauri', 'kepler-90', 'kepler-16', 'hd-189733', '55-cancri', 'hr-8799']],
   ['Nebulosas y cúmulos', ['nebulosa-de-orion', 'nebulosa-de-carina', 'nebulosa-del-aguila', 'nebulosa-del-cangrejo', 'nebulosa-del-anillo', 'nebulosa-de-la-helice', 'ojo-de-gato', 'pleyades']],
   ['Agujeros negros y púlsares', ['sgr-a', 'm87-agujero', 'cygnus-x-1', 'gaia-bh1', 'ton-618', 'pulsar-del-cangrejo', 'magnetar-sgr-1806']],

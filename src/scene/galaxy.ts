@@ -7,8 +7,8 @@ import { noise3D } from './noise3d';
 /** Parámetros morfológicos de una galaxia. Longitudes en radios de la propia galaxia. */
 export interface GalaxyLook {
   seed: number;
-  /** 0 disco espiral, 1 elíptica, 2 irregular, 3 Vía Láctea, 4 en interacción. */
-  kind: 0 | 1 | 2 | 3 | 4;
+  /** 0 disco espiral, 1 elíptica, 2 irregular, 3 Vía Láctea, 4 en interacción, 5 Andrómeda. */
+  kind: 0 | 1 | 2 | 3 | 4 | 5;
   arms: number;
   /** Ángulo de inclinación de los brazos (grados). */
   pitch: number;
@@ -72,6 +72,8 @@ void main(){
   vec3 iso=vec3(q*3.2,uSeed*3.1);
   float n1=gfbm(iso)-.5, n2=gfbm(iso*2.7+9.)-.5, n3=gfbm(vec3(q*17.,uSeed+4.))-.5;
   float feather=ridged(vec3(cs*4.6+n1,lr*13.+uSeed*2.))-.5;
+  // Detalle fino: hebras muy estiradas por la rotación y grumos de asociaciones estelares.
+  float thread=ridged(vec3(cs*11.+n2*1.4,lr*37.+n1*3.+uSeed)), micro=gfbm(vec3(q*96.,uSeed+15.))-.5;
   float fine=gfbm(vec3(q*38.,uSeed+8.))-.5, fil=ridged(vec3(q*21.+n1*4.,uSeed+2.))-.5;
   float fall=exp(-r/uRd), old=fall, arm=0., lane=0., hiiW=0.;
   float barIn=uBar>0.?smoothstep(uBar*.75,uBar*1.15,r):smoothstep(.015,.10,r);
@@ -90,6 +92,16 @@ void main(){
       arm+=s*bump(d,w); lane+=s*bump(d+w*.85+n2*.4,w*.5); hiiW+=s*bump(d+.1*w,w*.55);
     }
     arm=min(arm,1.35);
+  } else if(uKind==5){
+    // Andrómeda: brazos muy cerrados y anillos de formación estelar a unos 5.5, 10 y 15 kpc (Spitzer, Herschel, GALEX).
+    vec2 o=q-vec2(.022,-.012); float R=length(o)*19.8, w1=n1*1.5+n2*.8+n3*.45, ph=2.*sh+n1*3.4+n2*1.8;
+    float sp=pow(.5+.5*cos(ph),2.2), sp2=pow(.5+.5*cos(ph+.8),4.);
+    float az=.62+.38*sin(th*2.+1.1+n1*3.), az2=.55+.45*sin(th*3.-.6+n1*4.);
+    float r10=bump(R-10.1+w1,.62)+.5*bump(R-11.6+w1*1.2,.5)*az2, r5=bump(R-5.6+w1*.8,.42), r15=bump(R-14.8+w1*1.4,.75)+.4*bump(R-16.4+w1*1.7,.6)*az2;
+    float body=smoothstep(3.6,7.,R);
+    arm=(r10*(1.05+.45*az)+r5*.42*az2+r15*.85*az+sp*.42*body*exp(-pow((R-11.)/6.5,2.)))*1.05;
+    lane=r10*.45*az+bump(R-9.0+w1,.36)*1.5+bump(R-12.7+w1*1.1,.36)*1.1*az2+r5*.5+bump(R-4.9+w1*.8,.26)*1.1+bump(R-7.2+w1*1.2,.30)*1.1*az+sp2*.95*body+bump(R-3.2+n2*1.2,.22)*.6*az2;
+    hiiW=r10*1.1*az+r15*.5*az2+r5*.25+sp*.2*body; barIn=smoothstep(.05,.24,r);
   } else if(uKind==4){
     // Dos discos en colisión con colas de marea.
     vec2 a=q-vec2(-.13,.06), b=q-vec2(.13,-.05);
@@ -126,7 +138,7 @@ void main(){
   }
   vec2 wb=worley(vec3(q*40.+n2*5.,uSeed+11.));
   float knots=exp(-pow(wb.x/.26,2.))*step(.35,hash13(floor(vec3(q*40.+n2*5.,uSeed+11.))));
-  float clump=clamp(.34+1.15*smoothstep(-.22,.34,n3+fine*.9)+.75*max(fil,0.)+knots*1.25,.1,3.);
+  float clump=clamp(.22+1.25*smoothstep(-.16,.30,n3+fine*.9)+.75*max(fil,0.)+knots*1.25,.08,3.)*(.45+1.5*smoothstep(-.16,.24,micro+n3*.35));
   float disk=(uKind==2||uKind==4)?1.:fall;
   float young=arm*barIn*pow(disk,.72)*.86*clump*(.72+feather*.9)*uYoung;
   if(uKind==4) young=arm*clump*.34*uYoung;
@@ -134,7 +146,7 @@ void main(){
   vec2 wq=worley(vec3(q*26.+n1*3.,uSeed)); vec2 wq2=worley(vec3(q*52.+n2*3.,uSeed+3.));
   float kn=exp(-pow(wq.x/.20,2.))*step(.45,hash13(floor(vec3(q*26.+n1*3.,uSeed))))+.55*exp(-pow(wq2.x/.24,2.));
   float hii=kn*pow(clamp(hiiW,0.,1.4),1.5)*barIn*pow(disk,.42)*uHii;
-  float dtex=.18+1.9*smoothstep(-.05,.40,feather*.8+fil*.7+n3*.5)+fine*.8;
+  float dtex=.10+1.7*smoothstep(-.05,.40,feather*.8+fil*.7+n3*.5)+1.5*pow(smoothstep(.42,.86,thread),1.5)+fine*.8;
   float dust=(lane*1.5+arm*.30+.035)*max(dtex,0.)*pow(max(disk,0.),.62)*smoothstep(.02,.09,r)*uDust;
   if(uKind==4) dust=lane*max(dtex,0.)*.8*uDust;
   old*=1.+.35*arm*barIn+n2*.25;
@@ -154,13 +166,16 @@ void main(){
   vec3 o=ro/ax, d=rd/ax; float A=dot(d,d), B=dot(o,d), C=dot(o,o)-1., D=B*B-A*C;
   if(D<0.) discard;
   D=sqrt(D); float t0=max((-B-D)/A,0.), t1=(-B+D)/A; if(t1<=t0) discard;
-  float inside=step(C,0.); 
   float j=ign(gl_FragCoord.xy);
-  vec3 L=vec3(0.), T=vec3(1.); float len=t1-t0, prev=0.;
+  // Muestreo equiangular: los pasos se aprietan donde el rayo cruza el disco, que es finísimo, y así el polvo sale nítido.
+  float tp=uKind==1?-dot(ro,rd):abs(rd.y)>1e-4?-ro.y/rd.y:t1, w=uKind==1?uBulgeR*1.6:clamp(uHz*3.2/max(abs(rd.y),1e-4),.02,1.5);
+  if(uKind!=1&&(tp<t0||tp>t1)) { tp=ro.y*rd.y>0.?t0:t1; w=max(w,.12); }
+  if(uOut>0.) w=max(w,.25);
+  float a0=atan((t0-tp)/w), a1=atan((t1-tp)/w);
+  vec3 L=vec3(0.), T=vec3(1.); float prev=t0;
   for(int i=0;i<STEPS;i++){
-    float x=(float(i)+j)/float(STEPS); float f=inside>.5?pow(x,1.9):x;
-    float xn=(float(i)+1.)/float(STEPS), fn=inside>.5?pow(xn,1.9):xn, dt=(fn-prev)*len; prev=fn;
-    vec3 p=ro+rd*(t0+f*len);
+    float t=tp+w*tan(mix(a0,a1,(float(i)+j)/float(STEPS))), tn=tp+w*tan(mix(a0,a1,(float(i)+1.)/float(STEPS))), dt=tn-prev; prev=tn;
+    vec3 p=ro+rd*t;
     vec3 e=vec3(0.); float ext=0.;
     float r=length(p.xz);
     // Bulbo o cuerpo elíptico.
@@ -177,10 +192,16 @@ void main(){
       float n=texture(tN,q*1.7).r, n2=texture(tN,q*5.3+.3).a;
       float warp=(n-.5)*uHz*1.1; float y=p.y+warp;
       float flare=1.+r*.7;
-      e+=vec3(1.,.83,.64)*m.r*s2(y/(uHz*flare*1.45))*1.75;
-      e+=mix(vec3(.27,.50,1.),vec3(.68,.84,1.),clamp(m.g*.9,0.,1.))*m.g*s2(y/(uHz*flare*.62))*(.45+n2*1.15)*9.5;
-      e+=vec3(1.,.20,.36)*m.b*s2(y/(uHz*.55))*24.;
+      // Cerca, las nubes de estrellas y de gas ganan un detalle que desde fuera no se resuelve.
+      vec4 h1=vec4(.5), h2=vec4(.5); float cloud=1., glow=1.;
+      if(uDet>.01){ h1=texture(tN,q*8.5+n*.25); h2=texture(tN,q*29.+h1.r*.3);
+        cloud=mix(1.,.10+2.9*smoothstep(.42,.78,h1.r*.55+h2.r*.3+h1.b*.25)*(.45+1.1*h2.g),uDet); glow=mix(1.,.05+7.*pow(h1.b,2.2)*pow(h2.g,1.4),uDet); }
+      e+=vec3(1.,.84,.67)*m.r*s2(y/(uHz*flare*1.45))*2.1;
+      e+=mix(vec3(.27,.50,1.),vec3(.68,.84,1.),clamp(m.g*.9,0.,1.))*m.g*s2(y/(uHz*flare*.62))*(.45+n2*1.15)*9.5*cloud;
+      e+=vec3(1.,.20,.36)*(m.b+uDet*m.g*.045)*s2(y/(uHz*.55))*24.*glow;
       float dd=m.a*s2(y/(uHz*flare*.40))*(.35+1.35*smoothstep(.25,.75,n*.55+n2*.5));
+      // Desde dentro, el polvo se deshilacha en filamentos.
+      if(uDet>.01) dd*=mix(1.,.08+4.8*pow(h1.g,2.4)*(.4+1.2*h2.g)+1.6*smoothstep(.45,.8,h2.a),uDet);
       ext+=dd*17.;
     }
     if(uOut>0.){ // Viento galáctico bicónico (M82).
@@ -195,6 +216,8 @@ void main(){
     if(T.g<.012) break;
   }
   L*=uGain*3.7;
+  // Desde dentro, más contraste: el velo se oscurece y las nubes de estrellas destacan.
+  if(uDet>.01) L*=mix(1.,clamp(pow(dot(L,vec3(.3,.5,.2))/.10,.45),.2,2.),uDet);
   float al=1.-dot(T,vec3(.3333));
   gl_FragColor=vec4(L,al*.96)*uAlpha;
 }`;
@@ -274,8 +297,9 @@ export class GalaxyView {
         vec3 c=aS.y<hot?mix(vec3(.55,.70,1.),vec3(.85,.92,1.),aS.x):mix(vec3(1.,.62,.36),vec3(1.,.86,.66),aS.x);
         if(m.b>.12&&aS.y>.75) c=vec3(1.,.36,.46);
         float near=clamp(.9/d,.25,2.6);
-        gl_PointSize=uPx*clamp((1.05+2.1*b)*near,1.,5.);
-        vC=c*w*(.10+1.5*b)*uI*smoothstep(.004,.06,d);
+        gl_PointSize=uPx*clamp((.95+1.5*b)*sqrt(near)*1.15,1.,3.);
+        // Muy cerca toman el relevo las estrellas de la capa interior.
+        vC=c*w*(.07+1.25*b)*uI*smoothstep(.03,.15,d);
         if(w<.02) gl_Position=vec4(0.,0.,2.,1.);
       }`,
       fragmentShader: `varying vec3 vC; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; gl_FragColor=vec4(vC*exp(-r*3.2),0.); }`,
@@ -285,11 +309,14 @@ export class GalaxyView {
     if (look.kind !== 1) this.scene.add(this.pts);
   }
 
+  get texture() {
+    return this.map.texture;
+  }
   /**
    * center: cámara → centro (km); basis: ejes de la galaxia (X, normal, Z) en el mundo; R: radio (km).
    * Dibuja el volumen en `target` (media resolución) y deja las estrellas sueltas listas en `scene`.
    */
-  render(r: WebGLRenderer, target: WebGLRenderTarget, cam: PerspectiveCamera, center: Vector3, basis: Matrix3, R: number, alpha: number, px: number, grainI: number, expo = 1) {
+  render(r: WebGLRenderer, target: WebGLRenderTarget, cam: PerspectiveCamera, center: Vector3, basis: Matrix3, R: number, alpha: number, px: number, grainI: number, expo = 1, detail = 0) {
     volPass ??= new FullPass(VOL_FRAG, {
       tMap: { value: null }, tN: { value: null }, uRot: { value: rot }, uCam: { value: new Vector3() }, uTan: { value: new Vector2() }, uGain: { value: 1 }, uHz: { value: 0.01 }, uBulge: { value: 1 }, uBulgeR: { value: 0.1 }, uBulgeQ: { value: 1 },
       uBar: { value: 0 }, uBarA: { value: 0 }, uQ: { value: 1 }, uAlpha: { value: 1 }, uSeed: { value: 0 }, uOut: { value: 0 }, uSpin: { value: 1 }, uDet: { value: 0 }, uKind: { value: 0 }, uCore: { value: new Vector3() },
@@ -304,7 +331,7 @@ export class GalaxyView {
     const t = Math.tan((cam.fov * Math.PI) / 360);
     u.uTan.value.set(t * cam.aspect, t);
     u.tMap.value = this.map.texture; u.tN.value = this.noise; u.uGain.value = k.gain * expo; u.uHz.value = k.hz; u.uBulge.value = k.bulge; u.uBulgeR.value = k.bulgeR; u.uBulgeQ.value = k.bulgeFlat; u.uBar.value = k.bar; u.uBarA.value = k.barAngle;
-    u.uQ.value = k.q; u.uAlpha.value = alpha; u.uSeed.value = k.seed; u.uOut.value = k.outflow; u.uKind.value = k.kind;
+    u.uQ.value = k.q; u.uAlpha.value = alpha; u.uSeed.value = k.seed; u.uOut.value = k.outflow; u.uKind.value = k.kind; u.uDet.value = detail;
     volPass.render(r, target);
     this.pts.visible = grainI > 0.004;
     if (this.pts.visible) {
