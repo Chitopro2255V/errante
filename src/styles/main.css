@@ -204,14 +204,14 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
   .util { padding: 0 10px; }
   .tiempo-ritmo output { min-width: 0; }
 }
-@media (max-width: 1180px) and (min-width: 860px) { .tiempo-ritmo output { position: absolute; bottom: -8px; right: 0; font-size: 13px; } #tiempo { padding-bottom: 12px; } }
+@media (max-width: 1180px) and (min-width: 860px) { #tiempo { flex-wrap: wrap; justify-content: center; gap: 0 14px; max-width: calc(100vw - var(--ficha) - 230px); } .tiempo-fecha { min-width: 0; } }
 @media (max-width: 859px) {
   :root { --borde: max(16px, env(safe-area-inset-left)); }
   #portada { left: var(--borde); right: var(--borde); width: auto; bottom: auto; top: max(9vh, env(safe-area-inset-top)); }
   #portada h1 { font-size: clamp(64px, 21vw, 120px); }
   .portada-texto { display: none; }
   .portada-botones { position: fixed; left: var(--borde); right: var(--borde); bottom: max(28px, env(safe-area-inset-bottom)); }
-  .portada-botones button { flex: 1 1 44%; text-align: center; }
+  .portada-botones button { flex: 1 1 auto; text-align: center; padding-inline: 14px; white-space: nowrap; }
   #regla { height: 44vh; top: 44%; width: 120px; }
   .regla-hito { display: none; }
   #tiempo { flex-wrap: nowrap; gap: 6px; left: var(--borde); right: var(--borde); width: auto; margin: 0; transition: opacity .4s, translate .4s; }

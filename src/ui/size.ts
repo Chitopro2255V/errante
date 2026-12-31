@@ -19,16 +19,21 @@ export function sizeFigure(o: Obj): HTMLElement | null {
   if (k < 0.012) return null;
   const W = 330;
   const H = 108;
-  const big = Math.max(1, k);
-  // Si la diferencia es enorme, el mayor se sale del recuadro y se ve solo su borde.
-  let r = 46;
-  if (r / big < 1.6 || r / (big / Math.min(1, k)) < 1.6) r = 1.6 * (big / Math.min(1, k));
-  const ro = k >= 1 ? r : r * k;
-  const rr = k >= 1 ? r / k : r;
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'talla-dibujo', 'aria-hidden': 'true' });
-  const edge = Math.min(ro * 2, 150);
-  svg.append(el('circle', { cx: edge - ro, cy: ro > 54 ? H / 2 : H - 6 - ro, r: ro, fill: o.color, opacity: 0.92 }));
-  svg.append(el('circle', { cx: edge + 26 + Math.min(rr, 60), cy: ro > 54 ? H / 2 : H - 6 - rr, r: rr, fill: color, opacity: 0.92 }));
+  const disc = (cx: number, cy: number, r: number, fill: string) => svg.append(el('circle', { cx, cy, r, fill, opacity: 0.92 }));
+  const [cBig, cSmall] = k >= 1 ? [o.color, color] : [color, o.color];
+  const ratio = Math.max(k, 1 / k);
+  if (ratio < 22) {
+    // Los dos discos completos, apoyados en la misma línea.
+    const R = 46;
+    if (k >= 1) disc(R, H - 6 - R, R, cBig), disc(2 * R + 26 + R / ratio, H - 6 - R / ratio, R / ratio, cSmall);
+    else disc(R / ratio, H - 6 - R / ratio, R / ratio, cSmall), disc((2 * R) / ratio + 26 + R, H - 6 - R, R, cBig);
+  } else {
+    // Diferencia enorme: del mayor solo cabe el borde, como un horizonte.
+    const r = 1.7;
+    disc(W / 2, 34 + r * ratio, r * ratio, cBig);
+    disc(W / 2, 18, r, cSmall);
+  }
   const text = k >= 1 ? `${num(k, 3)} veces más ancho que ${name}` : k > 0.1 ? `${num(k * 100, 2)} % del diámetro ${of}` : `Caben ${num(1 / k, 2)} a lo ancho ${of}`;
   const f = document.createElement('figure');
   f.className = 'talla';

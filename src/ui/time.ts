@@ -7,6 +7,7 @@ const RATES: [number, string][] = [
 const N = RATES.length - 1;
 const full = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
+const brief = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Fecha y velocidad del tiempo. A la izquierda del centro, el tiempo retrocede. */
@@ -63,7 +64,7 @@ export class TimeBar {
   }
   update() {
     const { clock } = this.e;
-    const t = (Math.abs(clock.rate) > 90000 ? day : full).format(clock.date);
+    const t = (Math.abs(clock.rate) > 90000 ? day : innerWidth < 1180 ? brief : full).format(clock.date);
     if (t !== this.last) this.date.textContent = this.last = t;
     this.now.hidden = Math.abs(clock.t - Date.now()) < 90000 && this.step === 0;
   }

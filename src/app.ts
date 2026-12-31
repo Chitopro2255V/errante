@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { Atlas, type Entry } from './atlas';
+import { Atlas, toName, type Entry } from './atlas';
 import { AU, LY, big, num } from './core/units';
 import type { Obj } from './core/types';
 import { TOUR } from './data/tour';
@@ -78,6 +78,8 @@ export class App {
       const id = decodeURIComponent(location.hash.slice(1));
       if (id && id !== e.rig.focus.id) this.leaveIntro(), this.go(id);
     });
+    // La portada es solo la Tierra y las estrellas.
+    Object.assign(e.ctx.opt, { orbits: false, enlarge: false });
     this.pointer();
     document.addEventListener('keydown', (ev) => this.key(ev));
     $('#explorar').addEventListener('click', () => {
@@ -120,6 +122,7 @@ export class App {
   private leaveIntro() {
     if (!this.intro) return;
     this.intro = false;
+    Object.assign(this.e.ctx.opt, { orbits: true, enlarge: true });
     document.body.classList.remove('inicio');
     $('#portada').inert = true;
     this.layout();
@@ -147,9 +150,9 @@ export class App {
       } else {
         rig.flyTo(o, { star, dist: d, dir });
         rig.abs(last);
-        this.flightText.textContent = `Viajando a ${o.name}`;
+        this.flightText.textContent = `Viajando ${toName(o.name)}`;
       }
-      this.voice.textContent = `Viajando a ${o.name}`;
+      this.voice.textContent = `Viajando ${toName(o.name)}`;
     }
     if (!this.tour.active) this.panel.show(o);
     this.panel.sync();
@@ -158,7 +161,7 @@ export class App {
   private arrived(o: Obj) {
     history.replaceState(null, '', `#${o.id}`);
     document.title = `${o.name} en Paralaje`;
-    this.voice.textContent = `Has llegado a ${o.name}`;
+    this.voice.textContent = `Has llegado ${toName(o.name)}`;
     this.panel.sync();
     if (this.tour.active) this.tour.arrive();
     this.arrival?.();
@@ -320,7 +323,7 @@ export class App {
       last.copy(v);
       if (this.e.frame % 6 === 0) {
         const c = s / C;
-        this.flightText.textContent = `Viajando a ${rig.flight.to.name}, ${c > 1.5 ? `a ${big(Math.round(c), 2)} de veces la velocidad de la luz`.replace(/(\d) de veces/, '$1 veces') : `a ${num(s, 2)} km/s`}`;
+        this.flightText.textContent = `Viajando ${toName(rig.flight.to.name)}, ${c > 1.5 ? `a ${big(Math.round(c), 2)} de veces la velocidad de la luz`.replace(/(\d) de veces/, '$1 veces') : `a ${num(s, 2)} km/s`}`;
       }
     }
     if ((this.tick -= dt) <= 0 || this.e.frame % 40 === 0) {

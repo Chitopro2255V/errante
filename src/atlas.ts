@@ -3,6 +3,7 @@ import type { Kind, Obj } from './core/types';
 import { AU } from './core/units';
 import type { Engine } from './engine';
 import { hubbleName } from './data/galaxies';
+import { STARS } from './data/stars';
 
 export const KIND_NAME: Record<Kind, string> = {
   sol: 'Estrella', planeta: 'Planeta', enano: 'Planeta enano', luna: 'Luna', cometa: 'Cometa', sonda: 'Sonda espacial', cinturón: 'Cinturón', estrella: 'Estrella', exoplaneta: 'Exoplaneta', 'agujero negro': 'Agujero negro',
@@ -10,6 +11,16 @@ export const KIND_NAME: Record<Kind, string> = {
 };
 const SOLID = new Set<Kind>(['sol', 'planeta', 'enano', 'luna', 'cometa', 'estrella', 'exoplaneta', 'agujero negro', 'púlsar']);
 const SOLAR = new Set<Kind>(['sol', 'planeta', 'enano', 'luna', 'cometa', 'sonda']);
+
+/** Artículo que pide un nombre propio: «la Tierra», «el Sol», «Marte». */
+function article(name: string): '' | 'el' | 'la' {
+  if (/^(Tierra|Luna|Vía Láctea|Nebulosa|Galaxia|Estrella|Gran Nube|Pequeña Nube|Compañera)\b/.test(name)) return 'la';
+  if (/^(Sol|Púlsar|Grupo|Cúmulo|Supercúmulo|Vacío|Universo|Gran Atractor|Cometa)\b/.test(name)) return 'el';
+  return '';
+}
+const low = (n: string) => n.replace(/^(Las|Los) /, (x) => x.toLowerCase());
+export const toName = (n: string) => (article(n) === 'el' ? `al ${n}` : article(n) ? `a la ${n}` : `a ${low(n)}`);
+export const ofName = (n: string) => (article(n) === 'el' ? `del ${n}` : article(n) ? `de la ${n}` : `de ${low(n)}`);
 
 export interface Entry {
   name: string;
@@ -69,7 +80,7 @@ export class Atlas {
     if (o.visible === false) return false;
     const f = rig.focus;
     if (SOLAR.has(o.kind)) {
-      if (!solar.scene.visible) return false;
+      if (!solar.scene.visible && o.kind !== 'sol') return false;
       if (o.kind === 'sonda' && f.kind !== 'sol' && f !== o) return false;
     }
     if (o !== f && o.kind !== 'luna' && o.label) {
@@ -141,7 +152,7 @@ export class Atlas {
       out.push({ id: o.id, name: o.name, sub: host && o.kind !== 'planeta' && o.kind !== 'enano' ? `${KIND_NAME[o.kind]}, ${host}` : KIND_NAME[o.kind], key: norm(`${o.name} | ${o.alias ?? ''}`), w, color: o.color });
     };
     for (const o of this.candidates()) add(o, 60 + (o.label?.prio ?? 40) * 0.4);
-    stars.names.forEach((c, i) => out.push({ name: c.n, sub: 'Constelación', key: norm(`${c.n} constelacion`), w: 58, color: '#8fb0e8', con: i }));
+    stars.names.forEach((c, i) => out.push({ name: c.n, sub: 'Constelación', key: norm(`${c.n} | ${c.l} constelacion`), w: 58, color: '#8fb0e8', con: i }));
     const lead = new Set(systems.featuredObjs().map((o) => o.id));
     systems.meta.forEach((l, i) => {
       const m = l.split('|');
@@ -152,11 +163,14 @@ export class Atlas {
       const c = systems.constellationName(m[6]);
       out.push({ name, sub: `Estrella en ${c}`, key: norm(`${name} | ${m[4] ? `${m[4]} ${m[6]} ` : ''}${id.replace('-', ' ')} ${m[1] ? `hd ${m[1]}` : ''}`), w: m[3] ? 46 : 30, color: '#dfe7ff', obj: () => systems.byStar(i) });
     });
+    const known = new Set(STARS.map((d) => d.exo));
     systems.exo.forEach((s, k) => {
-      out.push({ name: s[0], sub: s[8].length === 1 ? 'Sistema con un planeta' : `Sistema con ${s[8].length} planetas`, key: norm(s[0]), w: 34 + s[8].length, color: '#ffd9a0', obj: () => systems.byExo(k) });
+      if (!known.has(s[0])) out.push({ name: s[0], sub: s[8].length === 1 ? 'Sistema con un planeta' : `Sistema con ${s[8].length} planetas`, key: norm(s[0]), w: 34 + s[8].length, color: '#ffd9a0', obj: () => systems.byExo(k) });
       for (const p of s[8]) out.push({ name: p[0], sub: `Exoplaneta, descubierto en ${p[7]}`, key: norm(p[0]), w: 28, color: '#7fe0b4', obj: () => (systems.byExo(k), this.get(p[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))) });
     });
+    const drawn = new Set([...cosmos.gals.values()].filter((g) => g.featured).map((g) => g.idx));
     cosmos.meta.forEach((m, i) => {
+      if (drawn.has(i)) return;
       const name = cosmos.catName(i);
       const cat = m[0].replace(/^([A-Z]+)0*(\d)/, '$1 $2');
       out.push({ name, sub: `${hubbleName(m[3])}${name !== cat ? `, ${cat}` : ''}`, key: norm(`${name} | ${m[1]} ${cat} ${cat.replace(' ', '')} ${m[2]}`), w: m[1] || m[2] ? 38 : 20, color: '#b7c9ff', obj: () => cosmos.byIndex(i) });

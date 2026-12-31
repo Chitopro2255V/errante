@@ -59,7 +59,7 @@ export class SolarSystem {
     this.sunObj = {
       id: 'sol', name: 'Sol', kind: 'sol', sys: O, loc: new Vector3(), radius: R_SUN, view: 5.2, near: 1.5, up: ECL_NORTH, color: '#ffc36b', arrive: { elev: 10 },
       info: () => ({ tagline: SUN.tagline, body: SUN.body, facts: SUN.facts, related: ['tierra', 'alfa-centauri', 'via-lactea'], note: 'El Sol es blanco visto desde el espacio; aquí se muestra con el tono cálido que dan los filtros solares.' }),
-      alias: 'Sun estrella helios', label: { prio: 100, max: 0.4 * LY },
+      alias: 'Sun estrella helios', label: { prio: 100, max: 260 * LY },
     };
     this.objs.push(this.sunObj);
 
@@ -246,7 +246,7 @@ export class SolarSystem {
       let a = 0;
       if (opt.orbits && far > 0.01) {
         const nearFade = logSmooth(14, 90, dc / d.radius);
-        const strength = d.type === 'planeta' ? 0.62 : d.type === 'luna' ? 0.4 : 0.26;
+        const strength = d.type === 'planeta' ? 0.62 : d.type === 'luna' ? 0.55 : 0.26;
         a = strength * nearFade * far * (u.parent ? sep * smooth(1.2, 4, orbPx / u.parent.px) : smooth(3, 14, orbPx / dpr));
         const f = rig.focus;
         const own = f === obj || f.parent === obj.id;

@@ -89,6 +89,7 @@ named = {r["proper"]: i for i, r in enumerate(rows) if r["proper"]}
 
 # ------------------------------------------------------------- constelaciones
 sc = json.load(open(SRC / "skyculture.json"))
+CON_ES = json.load(open(Path(__file__).with_name("constelaciones_es.json")))
 cons, missing = [], 0
 for c in sc["constellations"]:
     segs = []
@@ -99,7 +100,8 @@ for c in sc["constellations"]:
                 segs += [hip_index[a], hip_index[b]]
             else:
                 missing += 1
-    cons.append({"id": c["id"].split()[-1], "n": c["common_name"].get("native") or c["common_name"]["english"], "s": segs})
+    cid = c["id"].split()[-1]
+    cons.append({"id": cid, "n": CON_ES[cid], "l": c["common_name"].get("native") or c["common_name"]["english"], "s": segs})
 write_json("constellations.json", cons)
 print("constelaciones", len(cons), "segmentos sin estrella", missing)
 

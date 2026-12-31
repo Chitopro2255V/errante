@@ -2,7 +2,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, LineSegments,
 import { FullPass } from '../core/post';
 import { GAL_CENTER, GAL_NORTH, GAL_ROT } from '../core/frames';
 import { BLACKBODY } from '../core/glsl';
-import { KPC, PC, clamp, gauss, logSmooth, rng, smooth } from '../core/units';
+import { KPC, LY, PC, clamp, gauss, logSmooth, rng, smooth } from '../core/units';
 import { BLACK } from './planet';
 import type { Ctx } from './context';
 
@@ -34,6 +34,7 @@ export class StarField {
   /** Índice de la estrella que se dibuja como esfera (se omite su punto). */
   hide = -1;
   private pts?: Points;
+  private sun?: Points;
   private u = {
     uCam: { value: new Vector3() }, uLim: { value: 6.6 }, uDpr: { value: 1 }, uDim: { value: 1 }, uHide: { value: -1 },
   };
@@ -100,14 +101,24 @@ export class StarField {
     this.pts = new Points(g, m);
     this.pts.frustumCulled = false;
     this.scene.add(this.pts);
+    // El Sol no figura en el catálogo: visto desde lejos es una estrella más.
+    const sg = new BufferGeometry();
+    sg.setAttribute('position', new BufferAttribute(new Float32Array(3), 3));
+    sg.setAttribute('aM', new BufferAttribute(new Float32Array([4.83]), 1));
+    sg.setAttribute('aT', new BufferAttribute(new Float32Array([5772]), 1));
+    sg.setAttribute('aI', new BufferAttribute(new Float32Array([-9]), 1));
+    this.sun = new Points(sg, m);
+    this.sun.frustumCulled = false;
+    this.scene.add(this.sun);
     void this.loadLines();
     const big = q.maxTex >= 8 ? '8k' : '4k';
     void tex.load(`gaia-${big}.webp`, 'color', true).then((t) => t && (this.sky.mat.uniforms.tSky.value = t));
   }
 
-  names: { id: string; n: string; c: Vector3; s: number[] }[] = [];
+  /** Constelaciones: nombre en español, nombre latino, centro y trazos. */
+  names: { id: string; n: string; l: string; c: Vector3; s: number[] }[] = [];
   private async loadLines() {
-    const data: { id: string; n: string; s: number[] }[] = await (await fetch('/data/constellations.json')).json();
+    const data: { id: string; n: string; l: string; s: number[] }[] = await (await fetch('/data/constellations.json')).json();
     const p: number[] = [];
     for (const c of data) {
       const mid = new Vector3();
@@ -173,6 +184,7 @@ export class StarField {
     u.uHide.value = this.hide;
     u.uDim.value = starDim * (1 - logSmooth(2.2 * KPC, 12 * KPC, D));
     if (this.pts) this.pts.visible = u.uDim.value > 0.003;
+    if (this.sun) this.sun.visible = u.uDim.value > 0.003 && D > LY;
     // Lejos del vecindario solar el catálogo se acaba: entra el campo estadístico.
     const away = logSmooth(260 * PC, 1300 * PC, D);
     const du = this.du;

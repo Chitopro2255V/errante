@@ -1,7 +1,7 @@
 import type { Atlas, Entry } from '../atlas';
 import { h, icon } from './dom';
 
-const GROUPS: [string, string[]][] = [
+export const GROUPS: [string, string[]][] = [
   ['Sistema solar', ['sol', 'tierra', 'luna', 'marte', 'jupiter', 'saturno', 'pluton', 'europa', 'titan', 'voyager1']],
   ['Estrellas', ['alfa-centauri', 'sirio', 'betelgeuse', 'rigel', 'polaris', 'eta-carinae', 'stephenson-2-18']],
   ['Otros mundos', ['trappist-1', 'proxima-centauri', 'kepler-90', 'kepler-16', 'hd-189733', '55-cancri', 'hr-8799']],

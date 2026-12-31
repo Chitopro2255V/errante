@@ -1,5 +1,5 @@
 import type { Atlas } from '../atlas';
-import { KIND_NAME } from '../atlas';
+import { KIND_NAME, ofName, toName } from '../atlas';
 import type { Obj } from '../core/types';
 import type { Engine } from '../engine';
 import { h, icon } from './dom';
@@ -72,7 +72,7 @@ export class Panel {
     this.title.textContent = o.name;
     this.title.classList.toggle('largo', o.name.length > 16);
     const host = o.parent && o.kind !== 'planeta' && o.kind !== 'enano' ? this.atlas.get(o.parent)?.name : '';
-    this.kind.textContent = host ? `${kind} de ${host}` : kind;
+    this.kind.textContent = host ? `${kind} ${ofName(host)}` : kind;
     this.kind.hidden = i.tagline.toLowerCase().startsWith(kind.toLowerCase());
     this.tag.textContent = i.tagline;
     this.body.replaceChildren(...i.body.map((t) => h('p', {}, t)));
@@ -107,7 +107,7 @@ export class Panel {
     const { rig } = this.e;
     const here = this.obj === rig.focus;
     this.go.hidden = here;
-    if (!here && this.obj) this.go.textContent = `Viajar a ${this.obj.name}`;
+    if (!here && this.obj) this.go.textContent = `Viajar ${toName(this.obj.name)}`;
   }
   hide() {
     if (!this.open) return;

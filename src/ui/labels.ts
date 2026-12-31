@@ -75,10 +75,12 @@ export class Labels {
     for (const c of list) {
       if (n >= max) break;
       const w = this.width(c.text);
-      const x = c.con ? c.x - w / 2 : c.x + c.r + 9;
+      let x = c.con ? c.x - w / 2 : c.x + c.r + 9;
+      // Si no cabe a la derecha del objeto, pasa a su izquierda.
+      if (!c.con && x + w > W - 6) x = c.x - c.r - 9 - w;
       const y = c.y - 9;
       const box: [number, number, number, number] = [x - 5, y - 2, x + w + 5, y + 20];
-      if (box[2] > W + 30 || boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      if (x < 6 || x + w > W - 6 || boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
       boxes.push(box);
       if (!c.con && c.r < 40) boxes.push([c.x - Math.max(3, c.r), c.y - Math.max(3, c.r), c.x + Math.max(3, c.r), c.y + Math.max(3, c.r)]);
       n++;

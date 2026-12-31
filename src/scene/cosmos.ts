@@ -384,7 +384,6 @@ export class Cosmos {
     const { rig, px, dpr, opt } = this.ctx;
     rig.abs(v1);
     const w = rig.dist;
-    const D = Math.max(w, v1.length());
     const cam = this.qu.uCam.value.copy(v1).multiplyScalar(1 / MPC);
     this.qu.uPx.value = px;
     this.qu.uMin.value = 1.9 * dpr;
@@ -407,7 +406,8 @@ export class Cosmos {
       u.uRef.value = wm;
       u.uDpr.value = dpr;
     });
-    const ca = logSmooth(1500 * MPC, 9000 * MPC, D);
+    // Depende de la escala de la vista, no de lo lejos que quede el Sol: junto a un cuásar remoto el cielo es negro.
+    const ca = logSmooth(1500 * MPC, 9000 * MPC, w);
     for (const { m, u } of this.cmb) {
       u.uA.value = ca * (u.uRim.value ? smooth(HORIZON * 1.0, HORIZON * 1.25, cam.length()) : 1);
       m.visible = u.uA.value > 0.003;

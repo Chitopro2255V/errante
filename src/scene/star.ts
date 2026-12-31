@@ -50,6 +50,8 @@ void main(){
   gl_Position=projectionMatrix*v;
   gl_Position.xy+=vQ/uRes*2.*gl_Position.w;
   LOGDEPTH
+  // Los cuatro vértices comparten profundidad: con w=1 la interpolación no pierde precisión a miles de ua.
+  if(gl_Position.w>0.) gl_Position/=gl_Position.w;
 }`;
 const GLARE_FRAG = /* glsl */ `
 ${LOGDEPTH_FRAG}
