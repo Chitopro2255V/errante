@@ -23,6 +23,11 @@ function languages() {
 }
 
 function start() {
+  try {
+    sessionStorage.removeItem('errante-reintento');
+  } catch {
+    // Sin almacenamiento no hay nada que borrar.
+  }
   languages();
   let engine: Engine;
   try {
