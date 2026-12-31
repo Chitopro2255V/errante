@@ -1,3 +1,4 @@
+import { L } from './lang';
 import { ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, type WebGLRenderer } from 'three';
 
 export type TexKind = 'color' | 'gray' | 'data' | 'ring';
@@ -33,7 +34,7 @@ export class Textures {
     if (!p) {
       this.loading++;
       p = this.fetch(name, kind)
-        .catch((err) => (console.warn(`No se pudo cargar ${name}`, err), null))
+        .catch((err) => (console.warn(L(`No se pudo cargar ${name}`, `Could not load ${name}`), err), null))
         .finally(() => {
           this.loading--;
           this.pending.delete(name);

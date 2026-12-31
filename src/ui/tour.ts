@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { TOUR } from '../data/tour';
 import { h, icon, reduced } from './dom';
 
@@ -19,16 +20,16 @@ export class Tour {
   private arrived = false;
   constructor() {
     this.next.addEventListener('click', () => this.go(this.i + 1));
-    this.prev = h('button', { type: 'button', class: 'texto', onclick: () => this.go(this.i - 1) }, 'Anterior');
+    this.prev = h('button', { type: 'button', class: 'texto', onclick: () => this.go(this.i - 1) }, L('Anterior', 'Previous'));
     this.hold = h('button', { type: 'button', class: 'icono', onclick: () => this.setAuto(!this.auto) });
-    this.el = h('section', { id: 'recorrido', 'aria-label': 'Recorrido guiado', inert: true }, this.count, this.title, this.text,
-      h('div', { class: 'recorrido-botones' }, this.next, this.prev, this.hold, h('button', { type: 'button', class: 'texto', onclick: () => this.stop() }, 'Salir')));
+    this.el = h('section', { id: 'recorrido', 'aria-label': L('Recorrido guiado', 'Guided tour'), inert: true }, this.count, this.title, this.text,
+      h('div', { class: 'recorrido-botones' }, this.next, this.prev, this.hold, h('button', { type: 'button', class: 'texto', onclick: () => this.stop() }, L('Salir', 'Exit'))));
     this.setAuto(this.auto);
   }
   private setAuto(v: boolean) {
     this.auto = v;
     this.hold.replaceChildren(icon(v ? 'pausa' : 'seguir'));
-    this.hold.title = v ? 'Dejar de avanzar solo' : 'Avanzar solo';
+    this.hold.title = v ? L('Dejar de avanzar solo', 'Stop advancing automatically') : L('Avanzar solo', 'Advance automatically');
     this.hold.setAttribute('aria-label', this.hold.title);
   }
   start(i = 0) {
@@ -53,8 +54,8 @@ export class Tour {
     this.arrived = false;
     this.title.textContent = s.title;
     this.text.textContent = s.text;
-    this.count.textContent = `Parada ${this.i + 1} de ${TOUR.length}`;
-    this.next.textContent = this.i === TOUR.length - 1 ? 'Explorar por mi cuenta' : `Seguir a ${TOUR[this.i + 1].title.replace(/^(La|El|Los|Las|Lo) /, (x) => x.toLowerCase())}`.replace(' a el ', ' al ');
+    this.count.textContent = L(`Parada ${this.i + 1} de ${TOUR.length}`, `Stop ${this.i + 1} of ${TOUR.length}`);
+    this.next.textContent = this.i === TOUR.length - 1 ? L('Explorar por mi cuenta', 'Explore on my own') : L(`Seguir a ${TOUR[this.i + 1].title.replace(/^(La|El|Los|Las|Lo) /, (x) => x.toLowerCase())}`, `Next: ${TOUR[this.i + 1].title.replace(/^The /, 'the ')}`).replace(' a el ', ' al ');
     this.prev.disabled = this.i === 0;
     this.el.classList.remove('entra');
     void this.el.offsetWidth;

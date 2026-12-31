@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { FrontSide, Group, Mesh, ShaderMaterial, SphereGeometry, Vector3, CustomBlending, AddEquation, OneFactor, OneMinusSrcAlphaFactor, type Quaternion } from 'three';
 import { LOGDEPTH_FRAG, LOGDEPTH_VERT, NOISE } from '../core/glsl';
 import { clamp, rng } from '../core/units';
@@ -10,15 +11,20 @@ export function exoKind(re: number, Teq: number): ExoKind {
   if (re < 7) return 'neptuniano';
   return Teq > 950 ? 'júpiter caliente' : 'gigante';
 }
+/** Cómo se llama cada tipo en la ficha. */
+export const EXO_NAME: Record<ExoKind, string> = {
+  lava: L('lava', 'lava world'), desértico: L('desértico', 'desert world'), templado: L('templado', 'temperate'), helado: L('helado', 'frozen'),
+  subneptuno: L('subneptuno', 'sub-Neptune'), neptuniano: L('neptuniano', 'Neptune-like'), gigante: L('gigante', 'gas giant'), 'júpiter caliente': L('júpiter caliente', 'hot Jupiter'),
+};
 export const EXO_TEXT: Record<ExoKind, string> = {
-  lava: 'Mundo rocoso tan cercano a su estrella que la superficie estaría fundida.',
-  desértico: 'Mundo rocoso y muy caliente, probablemente seco.',
-  templado: 'Tiene el tamaño de un mundo rocoso y recibe una cantidad de luz que permitiría agua líquida, si conserva una atmósfera adecuada. No se sabe si es así.',
-  helado: 'Mundo rocoso que recibe poca luz; su superficie estaría congelada.',
-  subneptuno: 'Subneptuno: más grande que la Tierra y menor que Neptuno. Es el tipo de planeta más abundante de la galaxia y no existe en el sistema solar.',
-  neptuniano: 'Gigante helado, con un núcleo de roca y hielos bajo una atmósfera profunda de hidrógeno y helio.',
-  gigante: 'Gigante gaseoso, hecho sobre todo de hidrógeno y helio.',
-  'júpiter caliente': 'Júpiter caliente: un gigante gaseoso pegado a su estrella. Siempre le muestra la misma cara, que llega a brillar por su propio calor.',
+  lava: L('Mundo rocoso tan cercano a su estrella que la superficie estaría fundida.', 'A rocky world so close to its star that its surface would be molten.'),
+  desértico: L('Mundo rocoso y muy caliente, probablemente seco.', 'A rocky, very hot world, probably dry.'),
+  templado: L('Tiene el tamaño de un mundo rocoso y recibe una cantidad de luz que permitiría agua líquida, si conserva una atmósfera adecuada. No se sabe si es así.', 'It is the size of a rocky world and receives an amount of light that would allow liquid water, if it keeps a suitable atmosphere. Whether it does is unknown.'),
+  helado: L('Mundo rocoso que recibe poca luz; su superficie estaría congelada.', 'A rocky world that receives little light; its surface would be frozen.'),
+  subneptuno: L('Subneptuno: más grande que la Tierra y menor que Neptuno. Es el tipo de planeta más abundante de la galaxia y no existe en el sistema solar.', 'Sub-Neptune: bigger than Earth and smaller than Neptune. It is the most common type of planet in the galaxy, and there is none in the solar system.'),
+  neptuniano: L('Gigante helado, con un núcleo de roca y hielos bajo una atmósfera profunda de hidrógeno y helio.', 'Ice giant, with a core of rock and ices beneath a deep atmosphere of hydrogen and helium.'),
+  gigante: L('Gigante gaseoso, hecho sobre todo de hidrógeno y helio.', 'Gas giant, made mostly of hydrogen and helium.'),
+  'júpiter caliente': L('Júpiter caliente: un gigante gaseoso pegado a su estrella. Siempre le muestra la misma cara, que llega a brillar por su propio calor.', 'Hot Jupiter: a gas giant hugging its star. It always shows it the same face, which gets hot enough to glow.'),
 };
 
 const VERT = /* glsl */ `

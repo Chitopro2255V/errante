@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Points, Scene, ShaderMaterial, Vector2, Vector3, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
 import { basisFor, radec } from '../core/frames';
 import { BLACKBODY, ORDER9 } from '../core/glsl';
@@ -108,7 +109,7 @@ export class Nebulae {
       inside: { dist: R * (d.kind === 'globular' ? 0.3 : 0.6), dir: los.clone().multiplyScalar(-1).addScaledVector(a, 0.5).addScaledVector(b, 0.12).normalize() },
       label: { prio: d.prio, min: R * 0.7, max: (d.max ?? 3500 + d.r * 60) * PC },
       info: () => ({
-        tagline: d.tagline, body: d.body, facts: [['Tipo', NEB_TYPE[d.kind]], ...(d.facts.some((f) => f[0] === 'Distancia') ? [] : ([['Distancia', dist(D)]] as Fact[])), ['La luz que vemos salió hace', lightTime(D)], ...d.facts],
+        tagline: d.tagline, body: d.body, facts: [[L('Tipo', 'Type'), NEB_TYPE[d.kind]], ...(d.facts.some((f) => f[0] === L('Distancia', 'Distance')) ? [] : ([[L('Distancia', 'Distance'), dist(D)]] as Fact[])), [L('La luz que vemos salió hace', 'The light we see left'), lightTime(D)], ...d.facts],
         related: d.related, note: DEEP_NOTE[d.kind],
       }),
     };

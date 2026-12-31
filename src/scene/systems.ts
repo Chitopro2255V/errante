@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { AdditiveBlending, DoubleSide, Mesh, PerspectiveCamera, Quaternion, RingGeometry, Scene, ShaderMaterial, Vector3 } from 'three';
 import { dataUrl } from '../core/data';
 import { KeplerOrbit, toD2000 } from '../core/ephem';
@@ -7,7 +8,7 @@ import type { Fact, Obj } from '../core/types';
 import { AU, LY, PC, R_EARTH, R_JUP, R_SUN, RS_SUN, clamp, dist, hash, lightTime, logSmooth, num, rng, smooth } from '../core/units';
 import { GENITIVE, GREEK, STARS, starKind, type CompanionData, type StarData } from '../data/stars';
 import type { Ctx } from './context';
-import { EXO_TEXT, ExoView, exoKind, type ExoKind } from './exo';
+import { EXO_NAME, EXO_TEXT, ExoView, exoKind, type ExoKind } from './exo';
 import { OrbitView } from './orbit';
 import { StarView } from './star';
 import { bvToT, type StarField } from './starfield';
@@ -33,7 +34,7 @@ export interface Sys {
 const v1 = new Vector3();
 const v2 = new Vector3();
 const v3 = new Vector3();
-const METHOD: Record<string, string> = { transit: 'Tránsito: atenúa la luz de su estrella al pasar por delante', RV: 'Velocidad radial: hace oscilar a su estrella', imaging: 'Imagen directa', microlensing: 'Microlente gravitatoria', timing: 'Variaciones de tiempo en señales periódicas', astrometry: 'Astrometría', 'disk kinematics': 'Movimiento del disco de gas' };
+const METHOD: Record<string, string> = { transit: L('Tránsito: atenúa la luz de su estrella al pasar por delante', 'Transit: it dims the light of its star as it passes in front'), RV: L('Velocidad radial: hace oscilar a su estrella', 'Radial velocity: it makes its star wobble'), imaging: L('Imagen directa', 'Direct imaging'), microlensing: L('Microlente gravitatoria', 'Gravitational microlensing'), timing: L('Variaciones de tiempo en señales periódicas', 'Timing variations in periodic signals'), astrometry: L('Astrometría', 'Astrometry'), 'disk kinematics': L('Movimiento del disco de gas', 'Motion of the gas disk') };
 
 /** Radio (en Tierras) estimado a partir de la masa (en Tierras) cuando no se ha medido. */
 const massToRadius = (m: number) => (m < 2 ? m ** 0.28 : m < 130 ? 0.82 * m ** 0.57 : 13 * m ** -0.03);
@@ -88,7 +89,7 @@ export class StarSystems {
     }
     if (m[5] && gen) return `${m[5]} ${gen}`;
     if (m[2]) return m[2].replace(/^Gl/, 'Gliese ').replace(/^GJ/, 'GJ ').replace(/^NN/, 'NN ').trim();
-    return m[0] ? `HIP ${m[0]}` : m[1] ? `HD ${m[1]}` : `Estrella ${i}`;
+    return m[0] ? `HIP ${m[0]}` : m[1] ? `HD ${m[1]}` : L(`Estrella ${i}`, `Star ${i}`);
   }
   private params(i: number) {
     const T = clamp(bvToT(this.stars.bv[i]), 2300, 42000);
@@ -115,12 +116,12 @@ export class StarSystems {
     const M = d?.M ?? x?.[5] ?? undefined;
     const T = d?.T ?? x?.[3] ?? p?.T ?? (M ? clamp(5772 * M ** 0.55, 2600, 30000) : 5000);
     const R = d?.R ?? x?.[4] ?? p?.R ?? (M ? M ** 0.85 : 0.8);
-    const L = d?.L ?? (d?.R || x?.[4] || !p ? R * R * (T / 5772) ** 4 : p.L);
+    const lum = d?.L ?? (d?.R || x?.[4] || !p ? R * R * (T / 5772) ** 4 : p.L);
     const seed = hash(id);
     const r = rng(seed);
     const meta = hyg >= 0 ? this.meta[hyg].split('|') : null;
     const spec = meta?.[7] || x?.[6] || '';
-    const kind = starKind(T, L, R, spec);
+    const kind = starKind(T, lum, R, spec);
     const neutron = R < 0.001;
     // Plano del sistema: si hay tránsitos, contiene la línea de visión hacia la Tierra.
     const los = pos.clone().normalize();
@@ -136,40 +137,40 @@ export class StarSystems {
     const name = d?.name ?? (hyg >= 0 && !(x && !meta?.[3]) ? this.starName(hyg) : x![0]);
     const D = pos.length();
     const facts: Fact[] = [];
-    facts.push(['Distancia', dist(D)], ['La luz que vemos salió hace', lightTime(D)]);
+    facts.push([L('Distancia', 'Distance'), dist(D)], [L('La luz que vemos salió hace', 'The light we see left'), lightTime(D)]);
     if (hyg >= 0) {
       const mag = this.stars.mag[hyg] + 5 * Math.log10(D / PC) - 5;
-      facts.push(['Magnitud desde la Tierra', `${num(mag, 3)} ${mag < 6 ? '(visible a simple vista)' : '(solo con telescopio)'}`]);
-    } else if (x?.[7]) facts.push(['Magnitud desde la Tierra', num(x[7], 3)]);
-    if (spec) facts.push(['Tipo espectral', spec]);
-    facts.push(['Temperatura superficial', `${num(Math.round(T / 10) * 10, 5)} K`]);
-    facts.push(['Radio', neutron ? `${num(R * R_SUN, 2)} km` : `${num(R, 3)} soles`]);
-    if (M) facts.push(['Masa', `${num(M, 3)} soles`]);
-    if (!neutron) facts.push(['Luminosidad', `${num(L, 3)} soles`]);
-    if (meta?.[6]) facts.push(['Constelación', this.constellationName(meta[6])]);
-    if (x) facts.push(['Planetas conocidos', String(x[8].length)]);
+      facts.push([L('Magnitud desde la Tierra', 'Magnitude from Earth'), `${num(mag, 3)} ${mag < 6 ? L('(visible a simple vista)', '(visible to the naked eye)') : L('(solo con telescopio)', '(telescope only)')}`]);
+    } else if (x?.[7]) facts.push([L('Magnitud desde la Tierra', 'Magnitude from Earth'), num(x[7], 3)]);
+    if (spec) facts.push([L('Tipo espectral', 'Spectral type'), spec]);
+    facts.push([L('Temperatura superficial', 'Surface temperature'), `${num(Math.round(T / 10) * 10, 5)} K`]);
+    facts.push([L('Radio', 'Radius'), neutron ? `${num(R * R_SUN, 2)} km` : L(`${num(R, 3)} soles`, `${num(R, 3)} Suns`)]);
+    if (M) facts.push([L('Masa', 'Mass'), L(`${num(M, 3)} soles`, `${num(M, 3)} Suns`)]);
+    if (!neutron) facts.push([L('Luminosidad', 'Luminosity'), L(`${num(lum, 3)} soles`, `${num(lum, 3)} Suns`)]);
+    if (meta?.[6]) facts.push([L('Constelación', 'Constellation'), this.constellationName(meta[6])]);
+    if (x) facts.push([L('Planetas conocidos', 'Known planets'), String(x[8].length)]);
     const cats = meta ? [meta[0] && `HIP ${meta[0]}`, meta[1] && `HD ${meta[1]}`, meta[2]].filter(Boolean).join(', ') : '';
-    if (cats) facts.push(['Catálogos', cats]);
+    if (cats) facts.push([L('Catálogos', 'Catalogs'), cats]);
     if (d?.facts) facts.push(...d.facts);
 
     const Rkm = Math.max(R * R_SUN, 8);
-    const sys: Sys = { id, pos, hyg, stars: [], planets: [], L, normal, aMax: 0, live: false, root: null! };
+    const sys: Sys = { id, pos, hyg, stars: [], planets: [], L: lum, normal, aMax: 0, live: false, root: null! };
     const col = T > 9000 ? '#a9c6ff' : T > 6500 ? '#e6ecff' : T > 5200 ? '#ffe2a8' : T > 3900 ? '#ffc07a' : '#ff9a6a';
     const root: Obj = {
       id, name, kind: 'estrella', sys: pos, loc: new Vector3(), radius: Rkm, view: 5.2, near: 1.5, up: normal, color: col, alias: [d?.alias, x?.[0], cats, meta?.[3]].filter(Boolean).join(' '), arrive: { elev: 22 },
       label: { prio: d?.prio ?? 34, max: (d?.prio ?? 0) > 70 ? 70 * PC : 22 * PC },
       info: () => ({
-        tagline: d?.tagline ?? (x ? `${kind.tagline} con ${x[8].length === 1 ? 'un planeta conocido' : `${x[8].length} planetas conocidos`}` : kind.tagline),
+        tagline: d?.tagline ?? (x ? L(`${kind.tagline}${kind.tagline.includes(',') ? ',' : ''} con ${x[8].length === 1 ? 'un planeta conocido' : `${x[8].length} planetas conocidos`}`, `${kind.tagline}${kind.tagline.includes(',') ? ',' : ''} with ${x[8].length === 1 ? 'one known planet' : `${x[8].length} known planets`}`) : kind.tagline),
         body: d?.body ?? [kind.body], facts,
         related: [...sys.stars.slice(1).map((s) => s.obj.id), ...sys.planets.map((q) => q.obj.id), ...(d?.related ?? ['sol']), ...(meta?.[6] && !d?.at ? [`con-${meta[6].toLowerCase()}`] : [])],
-        note: meta?.[9] ? 'No tiene una distancia bien medida: aquí se estima por su tipo espectral, y de ella dependen el radio y la luminosidad.' : d?.R || x?.[4] ? undefined : 'Temperatura, radio y luminosidad estimados a partir del color y el brillo medidos.',
+        note: meta?.[9] ? L('No tiene una distancia bien medida: aquí se estima por su tipo espectral, y de ella dependen el radio y la luminosidad.', 'Its distance is not well measured: it is estimated here from its spectral type, and the radius and luminosity depend on it.') : d?.R || x?.[4] ? undefined : L('Temperatura, radio y luminosidad estimados a partir del color y el brillo medidos.', 'Temperature, radius and luminosity estimated from the measured color and brightness.'),
       }),
     };
     sys.root = root;
-    sys.stars.push({ obj: root, T, R: Rkm, L, px: 0 });
+    sys.stars.push({ obj: root, T, R: Rkm, L: lum, px: 0 });
     this.rootOf.set(root, sys);
 
-    const comp: CompanionData | undefined = d?.companion ?? (x?.[9] ? { id: `${id}-b-estrella`, name: `${name} B`, T: x[9][0] ?? 3311, R: x[9][1] ?? 0.226, M: x[9][2] ?? 0.2, P: x[9][3], a: x[9][4], e: 0.16, tagline: 'La estrella menor del par', body: ['Gira junto a su compañera, y los planetas rodean a las dos.'] } : undefined);
+    const comp: CompanionData | undefined = d?.companion ?? (x?.[9] ? { id: `${id}-b-estrella`, name: `${name} B`, T: x[9][0] ?? 3311, R: x[9][1] ?? 0.226, M: x[9][2] ?? 0.2, P: x[9][3], a: x[9][4], e: 0.16, tagline: L('La estrella menor del par', 'The smaller star of the pair'), body: [L('Gira junto a su compañera, y los planetas rodean a las dos.', 'It orbits together with its companion, and the planets circle both.')] } : undefined);
     if (comp) this.companion(sys, comp, basis, r() * 360);
 
     if (x) {
@@ -191,17 +192,17 @@ export class StarSystems {
     const bh = c.kind === 'agujero negro';
     const orbit = new KeplerOrbit({ a: c.a * AU, e: c.e, i: 2, node: 40, peri: 60, M: M0, P: c.P }, basis);
     const R = bh ? c.M * RS_SUN : c.R * R_SUN;
-    const L = bh ? 0 : c.R ** 2 * (c.T / 5772) ** 4;
+    const lum = bh ? 0 : c.R ** 2 * (c.T / 5772) ** 4;
     const obj: Obj = {
       id: c.id, name: c.name, kind: bh ? 'agujero negro' : 'estrella', sys: sys.pos, loc: new Vector3(), radius: R, view: bh ? 22 : 5.2, near: bh ? 1.7 : 1.5, up: sys.normal, color: c.T > 9000 ? '#b9d0ff' : '#ffd19a', parent: sys.id, arrive: { elev: bh ? 9 : 16 },
       label: { prio: 48, max: 0.3 * LY },
       info: () => ({
         tagline: c.tagline, body: c.body,
-        facts: [...(bh ? [] : ([['Temperatura superficial', `${num(c.T, 4)} K`], ['Radio', c.R < 0.05 ? `${num(c.R * R_SUN, 3)} km` : `${num(c.R, 3)} soles`]] as Fact[])), ['Masa', `${num(c.M, 3)} soles`], ['Separación media', dist(c.a * AU)], ['Periodo orbital', c.P > 800 ? `${num(c.P / 365.25, 3)} años` : `${num(c.P, 3)} días`], ...(c.facts ?? [])],
+        facts: [...(bh ? [] : ([[L('Temperatura superficial', 'Surface temperature'), `${num(c.T, 4)} K`], [L('Radio', 'Radius'), c.R < 0.05 ? `${num(c.R * R_SUN, 3)} km` : L(`${num(c.R, 3)} soles`, `${num(c.R, 3)} Suns`)]] as Fact[])), [L('Masa', 'Mass'), L(`${num(c.M, 3)} soles`, `${num(c.M, 3)} Suns`)], [L('Separación media', 'Mean separation'), dist(c.a * AU)], [L('Periodo orbital', 'Orbital period'), c.P > 800 ? L(`${num(c.P / 365.25, 3)} años`, `${num(c.P / 365.25, 3)} years`) : L(`${num(c.P, 3)} días`, `${num(c.P, 3)} days`)], ...(c.facts ?? [])],
         related: [sys.id, ...sys.planets.map((p) => p.obj.id)],
       }),
     };
-    sys.stars.push({ obj, T: c.T, R, L, orbit, bh, px: 0 });
+    sys.stars.push({ obj, T: c.T, R, L: lum, orbit, bh, px: 0 });
     this.rootOf.set(obj, sys);
   }
 
@@ -221,19 +222,19 @@ export class StarSystems {
     const letter = name.split(' ').pop()!;
     const inHz = a > 0.95 * Math.sqrt(sys.L) * AU && a < 1.68 * Math.sqrt(sys.L) * AU;
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const facts: Fact[] = [['Descubierto en', String(year)], ['Método', METHOD[method] ?? method], ['Año', P < 900 ? `${num(P, 3)} días terrestres` : `${num(P / 365.25, 3)} años terrestres`], ['Distancia a su estrella', dist(a)]];
-    if (me !== null) facts.push(['Masa', me < 60 ? `${num(me, 3)} Tierras` : `${num(mj!, 3)} Júpiteres`]);
-    facts.push([rj !== null ? 'Radio' : 'Radio estimado', re < 9 ? `${num(re, 3)} Tierras` : `${num((re * R_EARTH) / R_JUP, 3)} Júpiteres`], [teq0 !== null ? 'Temperatura' : 'Temperatura de equilibrio', `${num(Teq - 273, 3)} °C`]);
-    if (inHz) facts.push(['Zona habitable', 'Sí, según la luz que recibe']);
-    facts.push(['Distancia a la Tierra', dist(D)]);
+    const facts: Fact[] = [[L('Descubierto en', 'Discovered in'), String(year)], [L('Método', 'Method'), METHOD[method] ?? method], [L('Año', 'Year'), P < 900 ? L(`${num(P, 3)} días terrestres`, `${num(P, 3)} Earth days`) : L(`${num(P / 365.25, 3)} años terrestres`, `${num(P / 365.25, 3)} Earth years`)], [L('Distancia a su estrella', 'Distance from its star'), dist(a)]];
+    if (me !== null) facts.push([L('Masa', 'Mass'), me < 60 ? L(`${num(me, 3)} Tierras`, `${num(me, 3)} Earths`) : L(`${num(mj!, 3)} Júpiteres`, `${num(mj!, 3)} Jupiters`)]);
+    facts.push([rj !== null ? L('Radio', 'Radius') : L('Radio estimado', 'Estimated radius'), re < 9 ? L(`${num(re, 3)} Tierras`, `${num(re, 3)} Earths`) : L(`${num((re * R_EARTH) / R_JUP, 3)} Júpiteres`, `${num((re * R_EARTH) / R_JUP, 3)} Jupiters`)], [teq0 !== null ? L('Temperatura', 'Temperature') : L('Temperatura de equilibrio', 'Equilibrium temperature'), `${num(Teq - 273, 3)} °C`]);
+    if (inHz) facts.push([L('Zona habitable', 'Habitable zone'), L('Sí, según la luz que recibe', 'Yes, judging by the light it receives')]);
+    facts.push([L('Distancia a la Tierra', 'Distance from Earth'), dist(D)]);
     const special = d?.planets?.[letter];
     const obj: Obj = {
       id, name, kind: 'exoplaneta', sys: sys.pos, loc: new Vector3(), radius: re * R_EARTH, view: 4, near: 1.15, up: sys.normal, color: kind === 'lava' || kind === 'júpiter caliente' ? '#ff9b6b' : kind === 'templado' ? '#8fd0ff' : kind === 'gigante' ? '#e8c89a' : '#9fc3e8', parent: sys.id, arrive: { phase: 48, elev: 10 },
       label: { prio: 46 - n * 0.1, max: 0.2 * LY },
       info: () => ({
-        tagline: young ? 'Exoplaneta gigante joven' : `Exoplaneta, ${kind}`, body: special ? [special, EXO_TEXT[kind]] : [EXO_TEXT[kind]], facts,
+        tagline: young ? L('Exoplaneta gigante joven', 'Young giant exoplanet') : L(`Exoplaneta, ${EXO_NAME[kind]}`, `Exoplanet, ${EXO_NAME[kind]}`), body: special ? [special, EXO_TEXT[kind]] : [EXO_TEXT[kind]], facts,
         related: [sys.id, ...sys.planets.filter((x) => x.obj !== obj).map((x) => x.obj.id)],
-        note: 'Nadie lo ha visto así: colores, nubes y superficie son una interpretación a partir de su tamaño y temperatura. Su posición en la órbita es arbitraria.',
+        note: L('Nadie lo ha visto así: colores, nubes y superficie son una interpretación a partir de su tamaño y temperatura. Su posición en la órbita es arbitraria.', 'Nobody has seen it like this: colors, clouds and surface are an interpretation based on its size and temperature. Its position along the orbit is arbitrary.'),
       }),
     };
     sys.planets.push({ obj, orbit, a, kind, Teq: young ? -Teq : Teq, seed, radius: re * R_EARTH, rel: new Vector3(), q: new Quaternion() });

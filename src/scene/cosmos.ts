@@ -1,3 +1,4 @@
+import { L, cap } from '../core/lang';
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix3, Mesh, PerspectiveCamera, Points, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget, type Texture } from 'three';
 import { dataUrl } from '../core/data';
 import { CEL_NORTH, GAL_CENTER, GAL_NORTH, GAL_ROT, basisFor, radec } from '../core/frames';
@@ -13,7 +14,32 @@ const v1 = new Vector3();
 const v2 = new Vector3();
 const v3 = new Vector3();
 const O = new Vector3();
-/** Polo norte celeste. */
+
+/** El catálogo trae el nombre español de estas galaxias; las demás ya vienen en inglés. */
+const GALAXY_NAMES = new Map([
+  ['Galaxia Medusa', L('Galaxia Medusa', 'Medusa Galaxy')],
+  ['Galaxia Remolino', L('Galaxia Remolino', 'Whirlpool Galaxy')],
+  ['Galaxia de Andrómeda', L('Galaxia de Andrómeda', 'Andromeda Galaxy')],
+  ['Galaxia de Barnard', L('Galaxia de Barnard', 'Barnard\'s Galaxy')],
+  ['Galaxia de Bode', L('Galaxia de Bode', 'Bode\'s Galaxy')],
+  ['Galaxia de la Aguja', L('Galaxia de la Aguja', 'Needle Galaxy')],
+  ['Galaxia de la Ballena', L('Galaxia de la Ballena', 'Whale Galaxy')],
+  ['Galaxia de los Fuegos Artificiales', L('Galaxia de los Fuegos Artificiales', 'Fireworks Galaxy')],
+  ['Galaxia del Capullo', L('Galaxia del Capullo', 'Cocoon Galaxy')],
+  ['Galaxia del Cigarro', L('Galaxia del Cigarro', 'Cigar Galaxy')],
+  ['Galaxia del Girasol', L('Galaxia del Girasol', 'Sunflower Galaxy')],
+  ['Galaxia del Huso', L('Galaxia del Huso', 'Spindle Galaxy')],
+  ['Galaxia del Ojo Negro', L('Galaxia del Ojo Negro', 'Black Eye Galaxy')],
+  ['Galaxia del Paraguas', L('Galaxia del Paraguas', 'Umbrella Galaxy')],
+  ['Galaxia del Sombrero', L('Galaxia del Sombrero', 'Sombrero Galaxy')],
+  ['Galaxia del Triángulo', L('Galaxia del Triángulo', 'Triangulum Galaxy')],
+  ['Galaxias Antennae', L('Galaxias Antennae', 'Antennae Galaxies')],
+  ['Galaxias Mariposa', L('Galaxias Mariposa', 'Butterfly Galaxies')],
+  ['Los Ojos', L('Los Ojos', 'The Eyes')],
+  ['Molinete Austral', L('Molinete Austral', 'Southern Pinwheel')],
+  ['Molinete de Coma', L('Molinete de Coma', 'Coma Pinwheel')],
+  ['Pequeña Nube de Magallanes', L('Pequeña Nube de Magallanes', 'Small Magellanic Cloud')],
+]);
 
 export const HORIZON = 14260; // Mpc: radio comóvil del universo observable
 export const TILE = 500 / 0.674; // Mpc: lado de la caja simulada
@@ -72,17 +98,17 @@ export class Cosmos {
       });
     }
     this.horizon = {
-      id: 'universo-observable', name: 'Universo observable', kind: 'cosmos', sys: O, loc: O, radius: HORIZON * MPC, view: 3.15, near: 0.0002, up: new Vector3(0, 1, 0), color: '#ffb27a', alias: 'cosmos big bang fondo cósmico microondas CMB horizonte', arrive: { elev: 12 },
+      id: 'universo-observable', name: L('Universo observable', 'Observable universe'), kind: 'cosmos', sys: O, loc: O, radius: HORIZON * MPC, view: 3.15, near: 0.0002, up: new Vector3(0, 1, 0), color: '#ffb27a', alias: 'cosmos big bang fondo cósmico microondas CMB horizonte cosmic microwave background horizon', arrive: { elev: 12 },
       label: { prio: 85, min: 3000 * MPC },
       info: () => ({
-        tagline: 'Todo lo que la luz ha tenido tiempo de mostrarnos',
+        tagline: L('Todo lo que la luz ha tenido tiempo de mostrarnos', 'Everything light has had time to show us'),
         body: [
-          'La esfera es el fondo cósmico de microondas: la luz más antigua que existe, emitida 380,000 años después del Big Bang, cuando el universo se volvió transparente. Más allá hay más universo, quizá infinito, pero su luz aún no llega.',
-          'Estamos en el centro solo porque cada observador lo está del suyo. La esfera mide 46,500 millones de años luz de radio, más que la edad del universo en años luz, porque el espacio se ha estirado mientras la luz viajaba.',
+          L('La esfera es el fondo cósmico de microondas: la luz más antigua que existe, emitida 380,000 años después del Big Bang, cuando el universo se volvió transparente. Más allá hay más universo, quizá infinito, pero su luz aún no llega.', 'The sphere is the cosmic microwave background: the oldest light there is, emitted 380,000 years after the Big Bang, when the universe became transparent. Beyond it there is more universe, perhaps infinite, but its light has not reached us yet.'),
+          L('Estamos en el centro solo porque cada observador lo está del suyo. La esfera mide 46,500 millones de años luz de radio, más que la edad del universo en años luz, porque el espacio se ha estirado mientras la luz viajaba.', 'We are at the center only because every observer is at the center of their own. The sphere has a radius of 46.5 billion light-years, more than the age of the universe in light-years, because space has stretched while the light was traveling.'),
         ],
-        facts: [['Radio', '46,500 millones de años luz'], ['Edad', '13,800 millones de años'], ['Galaxias', 'entre 200,000 millones y 2 billones'], ['Temperatura del fondo', '2.725 K'], ['Composición', '5 % materia normal, 27 % materia oscura, 68 % energía oscura']],
+        facts: [[L('Radio', 'Radius'), L('46,500 millones de años luz', '46.5 billion light-years')], [L('Edad', 'Age'), L('13,800 millones de años', '13.8 billion years')], [L('Galaxias', 'Galaxies'), L('entre 200,000 millones y 2 billones', 'between 200 billion and 2 trillion')], [L('Temperatura del fondo', 'Background temperature'), '2.725 K'], [L('Composición', 'Composition'), L('5 % materia normal, 27 % materia oscura, 68 % energía oscura', '5% ordinary matter, 27% dark matter, 68% dark energy')]],
         related: ['laniakea', 'via-lactea', 'tierra'],
-        note: 'La red de filamentos es una simulación estadística con el espectro de materia medido por Planck, no un mapa de galaxias reales. Las manchas del fondo tienen el espectro estadístico correcto, no el patrón exacto.',
+        note: L('La red de filamentos es una simulación estadística con el espectro de materia medido por Planck, no un mapa de galaxias reales. Las manchas del fondo tienen el espectro estadístico correcto, no el patrón exacto.', 'The web of filaments is a statistical simulation using the matter spectrum measured by Planck, not a map of real galaxies. The patches in the background have the right statistical spectrum, not the exact pattern.'),
       }),
     };
     this.buildCmb();
@@ -97,9 +123,9 @@ export class Cosmos {
         const D = sys.length();
         const facts: Fact[] = [];
         if (d !== MILKY_WAY && d.id !== 'via-lactea') {
-          facts.push(['Tipo', hubbleName(hub)], ['Distancia a la Tierra', dist(D)], ['La luz que vemos salió hace', lightTime(D)], ['Diámetro', dist(2 * R, 2)]);
+          facts.push([L('Tipo', 'Type'), hubbleName(hub)], [L('Distancia a la Tierra', 'Distance from Earth'), dist(D)], [L('La luz que vemos salió hace', 'The light we see left'), lightTime(D)], [L('Diámetro', 'Diameter'), dist(2 * R, 2)]);
         }
-        return { tagline: d.tagline, body: d.body, facts: [...facts, ...(d.facts ?? []), ...extra], related: d.related ?? ['via-lactea'], note: d.id === 'via-lactea' ? 'Modelo volumétrico. Los brazos cercanos usan datos medidos; el detalle fino es procedimental.' : 'Posición, tamaño, inclinación y tipo provienen de catálogos. El dibujo de brazos y polvo es un modelo, no una fotografía.' };
+        return { tagline: d.tagline, body: d.body, facts: [...facts, ...(d.facts ?? []), ...extra], related: d.related ?? ['via-lactea'], note: d.id === 'via-lactea' ? L('Modelo volumétrico. Los brazos cercanos usan datos medidos; el detalle fino es procedimental.', 'Volumetric model. The nearby arms use measured data; the fine detail is procedural.') : L('Posición, tamaño, inclinación y tipo provienen de catálogos. El dibujo de brazos y polvo es un modelo, no una fotografía.', 'Position, size, tilt and type come from catalogs. The drawing of arms and dust is a model, not a photograph.') };
       },
     };
     // Mirador: a media distancia del centro, un poco por encima del disco.
@@ -114,7 +140,7 @@ export class Cosmos {
 
   async load() {
     const [buf, meta, con] = await Promise.all([fetch(dataUrl('galaxies.bin')).then((r) => r.arrayBuffer()), fetch(dataUrl('galaxies_meta.txt')).then((r) => r.text()), fetch(dataUrl('constellations.json')).then((r) => r.json())]);
-    for (const c of con as { id: string; n: string }[]) this.constellations.set(c.id, c.n);
+    for (const c of con as { id: string; n: string; l: string }[]) this.constellations.set(c.id, L(c.n, c.l));
     this.meta = meta.split('\n').map((l) => l.split('|'));
     const n = (this.n = this.meta.length);
     const pad = (x: number) => (x + 3) & ~3;
@@ -165,16 +191,17 @@ export class Cosmos {
   private extra(i: number): Fact[] {
     const m = this.meta[i];
     const f: Fact[] = [];
-    if (m[4]) f.push(['Constelación', this.constellations.get(m[4]) ?? m[4]]);
-    f.push(['Magnitud aparente', num(+m[6], 3)], ['Magnitud absoluta', num(this.mag[i] / 15 - 25, 3)]);
-    if (+m[5]) f.push(['Corrimiento al rojo', `z = ${num(+m[5], 3)}`]);
-    f.push(['Cómo se midió la distancia', m[7] === '1' ? 'Indicadores independientes (cefeidas, supernovas…)' : 'A partir del corrimiento al rojo']);
+    if (m[4]) f.push([L('Constelación', 'Constellation'), this.constellations.get(m[4]) ?? m[4]]);
+    f.push([L('Magnitud aparente', 'Apparent magnitude'), num(+m[6], 3)], [L('Magnitud absoluta', 'Absolute magnitude'), num(this.mag[i] / 15 - 25, 3)]);
+    if (+m[5]) f.push([L('Corrimiento al rojo', 'Redshift'), `z = ${num(+m[5], 3)}`]);
+    f.push([L('Cómo se midió la distancia', 'How the distance was measured'), m[7] === '1' ? L('Indicadores independientes (cefeidas, supernovas…)', 'Independent indicators (Cepheids, supernovae…)') : L('A partir del corrimiento al rojo', 'From redshift')]);
     return f;
   }
   catName(i: number) {
     const m = this.meta[i];
     const cat = m[0].replace(/^([A-Z]+)0*(\d)/, '$1 $2').replace(' NED0', ' ');
-    return m[1] ? m[1] : m[2] && !/Filament/.test(m[2]) ? m[2] : cat;
+    if (m[1]) return m[1];
+    return m[2] && !/Filament/.test(m[2]) ? (GALAXY_NAMES.get(m[2]) ?? cap(m[2])) : cat;
   }
   /** Convierte una galaxia del catálogo en un destino visitable. */
   byIndex(i: number): Obj {
@@ -184,7 +211,7 @@ export class Cosmos {
     const cat = m[0].replace(/^([A-Z]+)0*(\d)/, '$1 $2');
     const id = m[0].toLowerCase().replace(/\s+/g, '-');
     return this.add(
-      { id, name: this.catName(i), alias: cat, tagline: `${hubbleName(m[3])}${m[4] ? ` en ${this.constellations.get(m[4]) ?? m[4]}` : ''}`, body: [TYPE_BODY[t]], facts: cat !== this.catName(i) ? [['Catálogo', cat]] : [] },
+      { id, name: this.catName(i), alias: cat, tagline: `${hubbleName(m[3])}${m[4] ? L(` en ${this.constellations.get(m[4]) ?? m[4]}`, ` in ${this.constellations.get(m[4]) ?? m[4]}`) : ''}`, body: [TYPE_BODY[t]], facts: cat !== this.catName(i) ? [[L('Catálogo', 'Catalog'), cat]] : [] },
       this.position(i), (this.diam[i] / 2) * KPC, this.frame(i), lookFromType(t, hash(m[0])), i, m[3], this.extra(i),
     ).obj;
   }

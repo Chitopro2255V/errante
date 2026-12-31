@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, Scene, ShaderMaterial, Vector3 } from 'three';
 import { dataUrl } from '../core/data';
 import type { Obj } from '../core/types';
@@ -55,8 +56,8 @@ export class Markers {
     o = {
       id: `cumulo-${this.cnames[i].toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name, kind: 'cúmulo', sys: pos, loc: new Vector3(), radius: R, view: 5, near: 0.05, up: new Vector3(0, 1, 0), color: '#9fd0ff', arrive: { elev: 15 }, label: { prio: 38, max: 900 * PC, min: 0 },
       info: () => ({
-        tagline: 'Cúmulo abierto', body: ['Un grupo de estrellas nacidas de la misma nube. La gravedad las mantiene juntas unos cientos de millones de años; después se dispersan por la galaxia, como probablemente ocurrió con las hermanas del Sol.'],
-        facts: [['Distancia', dist(D)], ['Radio que contiene la mitad de sus estrellas', dist(this.cr[i] * PC)], ['La luz que vemos salió hace', lightTime(D)]], related: ['pleyades', 'via-lactea'], note: 'Se muestran las estrellas de catálogo que hay en la zona; la mayoría de los miembros del cúmulo son demasiado tenues para figurar en él.',
+        tagline: L('Cúmulo abierto', 'Open cluster'), body: [L('Un grupo de estrellas nacidas de la misma nube. La gravedad las mantiene juntas unos cientos de millones de años; después se dispersan por la galaxia, como probablemente ocurrió con las hermanas del Sol.', 'A group of stars born from the same cloud. Gravity keeps them together for a few hundred million years; after that they scatter across the galaxy, as probably happened to the Sun\'s siblings.')],
+        facts: [[L('Distancia', 'Distance'), dist(D)], [L('Radio que contiene la mitad de sus estrellas', 'Radius containing half of its stars'), dist(this.cr[i] * PC)], [L('La luz que vemos salió hace', 'The light we see left'), lightTime(D)]], related: ['pleyades', 'via-lactea'], note: L('Se muestran las estrellas de catálogo que hay en la zona; la mayoría de los miembros del cúmulo son demasiado tenues para figurar en él.', 'What you see are the catalog stars in the area; most members of the cluster are too faint to be listed in it.'),
       }),
     };
     this.clusters.set(i, o);

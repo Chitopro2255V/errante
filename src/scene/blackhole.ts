@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { Color, HalfFloatType, LinearFilter, Matrix3, PerspectiveCamera, Quaternion, RGBAFormat, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import { radec } from '../core/frames';
 import { BLACKBODY, NOISE } from '../core/glsl';
@@ -136,9 +137,9 @@ export class BlackHoles {
       const D = sys.length();
       obj.info = () => ({
         tagline: d.tagline, body: d.body,
-        facts: [['Masa', d.mass > 1e4 ? `${big(d.mass)} de soles` : `${num(d.mass, 3)} soles`], ['Radio del horizonte', dist(rs)], ['Distancia', dist(D)], ...(D < 1e21 ? ([['La luz que vemos salió hace', lightTime(D)]] as Fact[]) : []), ['Vuelta más rápida posible para la materia', lightTime((2 * Math.PI * 3 * rs) / 0.5)], ...(d.facts ?? [])],
+        facts: [[L('Masa', 'Mass'), d.mass > 1e4 ? L(`${big(d.mass)} de soles`, `${big(d.mass)} Suns`) : L(`${num(d.mass, 3)} soles`, `${num(d.mass, 3)} Suns`)], [L('Radio del horizonte', 'Horizon radius'), dist(rs)], [L('Distancia', 'Distance'), dist(D)], ...(D < 1e21 ? ([[L('La luz que vemos salió hace', 'The light we see left'), lightTime(D)]] as Fact[]) : []), [L('Vuelta más rápida posible para la materia', 'Fastest possible orbit for matter'), lightTime((2 * Math.PI * 3 * rs) / 0.5)], ...(d.facts ?? [])],
         related: d.related,
-        note: 'La imagen se calcula siguiendo cada rayo de luz por el espacio curvo de un agujero negro sin rotación. El arco sobre la sombra es la parte trasera del disco, y un lado brilla más porque el gas viene hacia ti.',
+        note: L('La imagen se calcula siguiendo cada rayo de luz por el espacio curvo de un agujero negro sin rotación. El arco sobre la sombra es la parte trasera del disco, y un lado brilla más porque el gas viene hacia ti.', 'The image is computed by following every ray of light through the curved space of a non-rotating black hole. The arc above the shadow is the far side of the disk, and one side is brighter because its gas is moving toward you.'),
       });
       const x = new Vector3(1, 0, 0).projectOnPlane(n).normalize();
       const z = new Vector3().crossVectors(x, n);

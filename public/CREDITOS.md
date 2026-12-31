@@ -12,7 +12,7 @@ El uso no es comercial. Dos mapas, los de Plutón y Caronte, solo permiten ese u
 | 109,606 estrellas | HYG Database 4.1, de David Nash (Hipparcos, Yale Bright Star, Gliese). https://github.com/astronexus/HYG-Database | CC BY-SA 4.0 | Selección, conversión a coordenadas eclípticas y formato binario |
 | 10,182 galaxias | OpenNGC, de Mattia Verga. https://github.com/mattiaverga/OpenNGC | CC BY-SA 4.0 | Selección y conversión; distancia calculada a partir del corrimiento al rojo o de medidas publicadas |
 | 3,803 sistemas con planetas | Open Exoplanet Catalogue. https://github.com/OpenExoplanetCatalogue/open_exoplanet_catalogue | MIT | Resumen de campos |
-| Constelaciones de 14 tradiciones | Stellarium. https://github.com/Stellarium/stellarium | CC BY-SA 4.0 | Conversión a índices de estrellas; nombres en español. Autores, más abajo |
+| Constelaciones de 14 tradiciones | Stellarium. https://github.com/Stellarium/stellarium | CC BY-SA 4.0 | Conversión a índices de estrellas; nombres en español y nombres ingleses revisados. Autores, más abajo |
 | Púlsares | Catálogo ATNF (Manchester y colaboradores, 2005), en la versión de SevenSpheres. https://github.com/SevenSpheres/atnf-pulsars | CC BY 4.0 | Conversión de coordenadas |
 | Cúmulos abiertos | Unified Cluster Catalogue (Perren y colaboradores, 2023) | CC BY 4.0 | Conversión de coordenadas |
 
@@ -21,7 +21,7 @@ Los archivos de `data/` derivados de fuentes CC BY-SA 4.0 (`stars.bin`, `stars_m
 
 ## Constelaciones
 
-Los trazos y los nombres proceden de las culturas del cielo de Stellarium, versión 2d80ce70. Los nombres en español parten de las traducciones de Stellarium, con correcciones propias. Las historias de las 88 oficiales están escritas para este proyecto.
+Los trazos y los nombres proceden de las culturas del cielo de Stellarium, versión 2d80ce70. Los nombres en español parten de las traducciones de Stellarium, con correcciones propias; los ingleses son los de Stellarium, algunos abreviados o corregidos. Las historias de las 88 oficiales están escritas para este proyecto.
 
 | Tradición | Autores | Licencia |
 | --- | --- | --- |

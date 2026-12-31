@@ -1,3 +1,4 @@
+import { L } from './core/lang';
 import { Vector3 } from 'three';
 import type { Atlas } from './atlas';
 import { CEL_NORTH } from './core/frames';
@@ -53,7 +54,7 @@ export class SkyMode {
   /** Abre el mirador, o gira hacia otra constelación si ya está abierto. */
   async show(c?: Con | null) {
     const { rig, sky, solar, ready } = this.e;
-    if (!ready) return this.onNotice?.('Los catálogos aún se están cargando. Prueba en unos segundos.');
+    if (!ready) return this.onNotice?.(L('Los catálogos aún se están cargando. Prueba en unos segundos.', 'The catalogs are still loading. Try again in a few seconds.'));
     if (c && c.culture !== sky.culture) await sky.use(c.culture.id);
     else if (!sky.cons.length) await sky.use(sky.culture.id);
     sky.sel = c ?? null;
@@ -101,7 +102,7 @@ export class SkyMode {
     else if (sky.sel) this.frameUp(sky.sel);
     this.pending = undefined;
     history.replaceState(null, '', `#${sky.sel?.id ?? 'cielo'}`);
-    document.title = sky.sel ? `${sky.sel.name} en Errante` : 'Constelaciones en Errante';
+    document.title = sky.sel ? L(`${sky.sel.name} en Errante`, `${sky.sel.name} on Errante`) : L('Constelaciones en Errante', 'Constellations on Errante');
   }
   select(c: Con) {
     const { sky } = this.e;

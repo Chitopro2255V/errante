@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import type { Obj } from '../core/types';
 import { R_EARTH, R_SUN, num } from '../core/units';
 
@@ -13,8 +14,9 @@ export function sizeFigure(o: Obj): HTMLElement | null {
   const star = o.kind === 'estrella' || o.kind === 'sol';
   if (!star && !['planeta', 'enano', 'luna', 'exoplaneta'].includes(o.kind)) return null;
   if (o.id === 'tierra') return null;
-  const [ref, name, color] = o.kind === 'sol' || !star ? [R_EARTH, 'la Tierra', '#6ea8ff'] : [R_SUN, 'el Sol', '#ffd08a'];
-  const of = name === 'el Sol' ? 'del Sol' : `de ${name}`;
+  const [ref, name, of, color] = o.kind === 'sol' || !star
+    ? [R_EARTH, L('la Tierra', 'Earth'), L('de la Tierra', 'of Earth'), '#6ea8ff']
+    : [R_SUN, L('el Sol', 'the Sun'), L('del Sol', 'of the Sun'), '#ffd08a'];
   const k = o.radius / ref;
   if (k < 0.012) return null;
   const W = 330;
@@ -34,11 +36,11 @@ export function sizeFigure(o: Obj): HTMLElement | null {
     disc(W / 2, 34 + r * ratio, r * ratio, cBig);
     disc(W / 2, 18, r, cSmall);
   }
-  const text = k >= 1 ? `${num(k, 3)} veces más ancho que ${name}` : k > 0.1 ? `${num(k * 100, 2)} % del diámetro ${of}` : `Caben ${num(1 / k, 2)} a lo ancho ${of}`;
+  const text = k >= 1 ? L(`${num(k, 3)} veces más ancho que ${name}`, `${num(k, 3)} times as wide as ${name}`) : k > 0.1 ? L(`${num(k * 100, 2)} % del diámetro ${of}`, `${num(k * 100, 2)}% of the diameter ${of}`) : L(`Caben ${num(1 / k, 2)} a lo ancho ${of}`, `${num(1 / k, 2)} would fit across ${name}`);
   const f = document.createElement('figure');
   f.className = 'talla';
   const cap = document.createElement('figcaption');
-  cap.textContent = Math.abs(k - 1) < 0.02 ? `Casi del mismo tamaño que ${name}` : text;
+  cap.textContent = Math.abs(k - 1) < 0.02 ? L(`Casi del mismo tamaño que ${name}`, `Almost the same size as ${name}`) : text;
   f.append(svg, cap);
   return f;
 }

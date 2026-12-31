@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { Quaternion, Scene, Vector3 } from 'three';
 import { Body, KeplerOrbit, axes, galilean, helio, helioEllipse, moonGeo, osculating, toD2000, type Ellipse } from '../core/ephem';
 import { ECL_NORTH, bodyQuat, eqToWorld, radec } from '../core/frames';
@@ -57,9 +58,9 @@ export class SolarSystem {
     this.sun = new StarView({ T: 5772, radius: R_SUN, lum: 1, seed: 1.7, spots: 1 });
     this.scene.add(this.sun.group);
     this.sunObj = {
-      id: 'sol', name: 'Sol', kind: 'sol', sys: O, loc: new Vector3(), radius: R_SUN, view: 5.2, near: 1.5, up: ECL_NORTH, color: '#ffc36b', arrive: { elev: 10 },
-      info: () => ({ tagline: SUN.tagline, body: SUN.body, facts: SUN.facts, related: ['tierra', 'alfa-centauri', 'via-lactea'], note: 'El Sol es blanco visto desde el espacio; aquí se muestra con el tono cálido que dan los filtros solares.' }),
-      alias: 'Sun estrella helios', label: { prio: 100, max: 260 * LY },
+      id: 'sol', name: L('Sol', 'Sun'), kind: 'sol', sys: O, loc: new Vector3(), radius: R_SUN, view: 5.2, near: 1.5, up: ECL_NORTH, color: '#ffc36b', arrive: { elev: 10 },
+      info: () => ({ tagline: SUN.tagline, body: SUN.body, facts: SUN.facts, related: ['tierra', 'alfa-centauri', 'via-lactea'], note: L('El Sol es blanco visto desde el espacio; aquí se muestra con el tono cálido que dan los filtros solares.', 'The Sun is white when seen from space; it is shown here in the warm tone that solar filters give it.') }),
+      alias: 'Sun estrella helios star', label: { prio: 100, max: 260 * LY },
     };
     this.objs.push(this.sunObj);
 
@@ -90,8 +91,8 @@ export class SolarSystem {
       const dir = radec(p.ra, p.dec);
       const loc = new Vector3();
       this.objs.push({
-        id: p.id, name: p.name, kind: 'sonda', sys: O, loc, radius: 0.004, view: 6e10, near: 2.6e8, up: ECL_NORTH, color: '#a8f0dc', parent: 'sol', alias: 'sonda nave NASA',
-        info: () => ({ tagline: p.tagline, body: [p.body], facts: [['Distancia al Sol', dist(loc.length())], ...p.facts], note: 'Posición calculada con su dirección de salida y su velocidad media; la nave en sí mide unos metros y no se dibuja.', related: ['sol', 'neptuno'] }),
+        id: p.id, name: p.name, kind: 'sonda', sys: O, loc, radius: 0.004, view: 6e10, near: 2.6e8, up: ECL_NORTH, color: '#a8f0dc', parent: 'sol', alias: 'sonda nave NASA probe spacecraft',
+        info: () => ({ tagline: p.tagline, body: [p.body], facts: [[L('Distancia al Sol', 'Distance from the Sun'), dist(loc.length())], ...p.facts], note: L('Posición calculada con su dirección de salida y su velocidad media; la nave en sí mide unos metros y no se dibuja.', 'Position calculated from its departure direction and average speed; the spacecraft itself is a few meters across and is not drawn.'), related: ['sol', 'neptuno'] }),
         label: { prio: 45, min: 2 * AU, max: 0.06 * LY },
       });
       this.probes.push({ loc, dir, au: p.au, rate: p.rate, epoch: p.epoch });
@@ -109,9 +110,9 @@ export class SolarSystem {
     const u = this.byId.get(d.id)!;
     const facts = [...d.facts];
     const sun = u.obj.loc.length();
-    const live: [string, string][] = [['Distancia al Sol ahora', dist(sun)]];
-    if (d.id !== 'tierra') live.push(['Distancia a la Tierra ahora', dist(v1.copy(u.obj.loc).sub(this.byId.get('tierra')!.obj.loc).length())]);
-    if (!d.parent && d.id !== 'tierra') live.push(['Luz solar recibida', `${num((AU / sun) ** 2 * 100, 3)} % de la terrestre`]);
+    const live: [string, string][] = [[L('Distancia al Sol ahora', 'Distance from the Sun now'), dist(sun)]];
+    if (d.id !== 'tierra') live.push([L('Distancia a la Tierra ahora', 'Distance from Earth now'), dist(v1.copy(u.obj.loc).sub(this.byId.get('tierra')!.obj.loc).length())]);
+    if (!d.parent && d.id !== 'tierra') live.push([L('Luz solar recibida', 'Sunlight received'), L(`${num((AU / sun) ** 2 * 100, 3)} % de la terrestre`, `${num((AU / sun) ** 2 * 100, 3)}% of Earth's`)]);
     const related = d.parent ? [d.parent, ...this.byId.get(d.parent)!.moons.filter((m) => m !== u).slice(0, 4).map((m) => m.d.id)] : u.moons.length ? u.moons.map((m) => m.d.id) : ['sol', 'tierra'];
     return { tagline: d.tagline, body: d.body, facts: [...facts, ...live], note: d.note, related };
   }

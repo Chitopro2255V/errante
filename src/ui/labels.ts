@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { Vector3 } from 'three';
 import type { Atlas } from '../atlas';
 import type { Kind, Obj } from '../core/types';
@@ -178,7 +179,7 @@ export class Labels {
     };
     put2.set(0, 0, 0);
     rig.rel(put2, null, v);
-    put('sol', 'El Sol', 120);
+    put('sol', L('El Sol', 'The Sun'), 120);
     const c = sky.sel!;
     const many = new Set(this.members(c).map((s) => s.i));
     for (const i of c.stars) {

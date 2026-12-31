@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/jost": "^6.0.1",
+    "@fontsource/jost": "^6.0.1",
     "@fontsource/spectral": "^6.0.2",
     "astronomy-engine": "^2.1.19",
     "three": "^0.188.0"

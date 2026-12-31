@@ -1,33 +1,62 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Errante, un atlas navegable del universo</title>
-    <meta name="description" content="Viaja sin cortes de la superficie de la Tierra al fondo cósmico: planetas y lunas en su posición real, estrellas, exoplanetas, nebulosas, agujeros negros y galaxias, con la historia de cada uno." />
+    <title>Errante, a navigable atlas of the universe</title>
+    <script>
+      // El idioma se decide antes de pintar nada. Inglés de partida; el español llega por la dirección o por lo que se eligió otro día.
+      (function () {
+        var to = new URLSearchParams(location.search).get('lang');
+        try { to = to || localStorage.getItem('errante-idioma'); } catch (e) {}
+        if (to !== 'es') return;
+        document.documentElement.lang = 'es';
+        document.title = 'Errante, un atlas navegable del universo';
+      })();
+    </script>
+    <meta name="description" content="Travel without a cut from the surface of Earth to the cosmic background: planets and moons in their real positions, stars, exoplanets, nebulae, black holes and galaxies, with the story of each one. In English and Spanish." />
     <meta name="theme-color" content="#04060c" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="format-detection" content="telephone=no" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Errante, un atlas navegable del universo" />
-    <meta property="og:description" content="De la Tierra al fondo cósmico en un solo viaje, con datos reales." />
-    <meta property="og:image" content="/portada.jpg" />
+    <meta property="og:url" content="https://universo-errante.vercel.app/" />
+    <meta property="og:title" content="Errante, a navigable atlas of the universe" />
+    <meta property="og:description" content="From Earth to the cosmic background in a single journey, with real data." />
+    <meta property="og:image" content="https://universo-errante.vercel.app/portada.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="es_ES" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" hreflang="en" href="https://universo-errante.vercel.app/" />
+    <link rel="alternate" hreflang="es" href="https://universo-errante.vercel.app/?lang=es" />
+    <link rel="alternate" hreflang="x-default" href="https://universo-errante.vercel.app/" />
     <link rel="icon" href="/icono.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icono-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Errante" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body class="inicio">
-    <main id="escena" tabindex="-1" aria-label="Vista del universo">
+    <main id="escena" tabindex="-1" aria-label="View of the universe">
       <canvas id="vista"></canvas>
       <div id="rotulos" aria-hidden="true"></div>
     </main>
     <section id="portada">
       <h1>Errante</h1>
-      <p class="portada-lema">Un atlas navegable del universo conocido, de la Tierra al fondo cósmico.</p>
-      <p class="portada-texto">«Planeta» viene de una palabra griega que significa errante: así llamaban a las luces que cambiaban de sitio entre las estrellas fijas. Aquí, quien se mueve eres tú.</p>
+      <p class="portada-lema"><span class="en">A navigable atlas of the known universe, from Earth to the cosmic background.</span><span class="es">Un atlas navegable del universo conocido, de la Tierra al fondo cósmico.</span></p>
+      <p class="portada-texto"><span class="en">“Planet” comes from a Greek word for wanderer, the name given to the lights that moved among the fixed stars. “Errante” says the same in Spanish. Here, the wanderer is you.</span><span class="es">«Planeta» viene de una palabra griega que significa errante: así llamaban a las luces que cambiaban de sitio entre las estrellas fijas. Aquí, quien se mueve eres tú.</span></p>
       <div class="portada-botones">
-        <button type="button" id="explorar" class="principal">Explorar</button>
-        <button type="button" id="recorrer" class="secundario">Hacer el recorrido</button>
+        <button type="button" id="explorar" class="principal"><span class="en">Explore</span><span class="es">Explorar</span></button>
+        <button type="button" id="recorrer" class="secundario"><span class="en">Take the tour</span><span class="es">Hacer el recorrido</span></button>
       </div>
+      <nav class="idioma" aria-label="Language / Idioma">
+        <a href="/?lang=en" lang="en" hreflang="en">English</a>
+        <a href="/?lang=es" lang="es" hreflang="es">Español</a>
+      </nav>
     </section>
-    <noscript>Errante dibuja el universo con WebGL y necesita JavaScript. Actívalo en tu navegador y recarga la página.</noscript>
+    <noscript>Errante draws the universe with WebGL and needs JavaScript. Turn it on in your browser and reload the page. <span lang="es">Errante necesita JavaScript: actívalo en tu navegador y recarga la página.</span></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

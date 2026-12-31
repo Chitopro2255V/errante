@@ -74,6 +74,10 @@ export class Engine {
     this.systems.constellationName = (c) => this.cosmos.constellations.get(c) ?? c;
     this.resize();
     addEventListener('resize', () => this.resize());
+    // En el teléfono, el lienzo cambia de tamaño al girarlo o al esconderse la barra, a veces después del aviso de `resize`.
+    new ResizeObserver(() => (canvas.clientWidth !== this.cssW || canvas.clientHeight !== this.cssH) && this.resize()).observe(canvas);
+    // El sistema puede quitarle la gráfica a una pestaña en segundo plano. Lo ya calculado se pierde: se vuelve a cargar la misma vista.
+    canvas.addEventListener('webglcontextrestored', () => location.reload());
   }
 
   /** Carga los catálogos. La Tierra ya se ve mientras tanto. */

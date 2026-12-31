@@ -1,8 +1,9 @@
+import { L, LANG, langUrl } from '../core/lang';
 import type { Atlas } from '../atlas';
 import { KIND_NAME, ofName, toName } from '../atlas';
 import type { Obj } from '../core/types';
 import type { Engine } from '../engine';
-import { h, icon, type Icon } from './dom';
+import { h, icon, wide, type Icon } from './dom';
 import { sizeFigure } from './size';
 
 /** Ficha del objeto seleccionado. Lateral en escritorio, hoja inferior en el teléfono. */
@@ -33,9 +34,9 @@ export class Panel {
   constructor(private e: Engine, private atlas: Atlas) {
     this.go = h('button', { class: 'principal', type: 'button', onclick: () => this.obj && this.onTravel?.(this.obj) });
     this.enter = h('button', { class: 'secundario', type: 'button', onclick: () => this.obj && this.onEnter?.(this.obj) });
-    const copy = h('button', { class: 'icono', type: 'button', 'aria-label': 'Copiar enlace a este lugar', title: 'Copiar enlace', onclick: () => void this.copy() }, icon('enlace'));
-    const close = h('button', { class: 'icono', type: 'button', 'aria-label': 'Cerrar la ficha', title: 'Cerrar', onclick: () => this.hide() }, icon('cerrar'));
-    const grip = h('button', { class: 'asa', type: 'button', 'aria-label': 'Desplegar o recoger la ficha', onclick: () => this.setTall(!this.tall) });
+    const copy = h('button', { class: 'icono', type: 'button', 'aria-label': L('Copiar enlace a este lugar', 'Copy link to this place'), title: L('Copiar enlace', 'Copy link'), onclick: () => void this.copy() }, icon('enlace'));
+    const close = h('button', { class: 'icono', type: 'button', 'aria-label': L('Cerrar la ficha', 'Close the details'), title: L('Cerrar', 'Close'), onclick: () => this.hide() }, icon('cerrar'));
+    const grip = h('button', { class: 'asa', type: 'button', 'aria-label': L('Desplegar o recoger la ficha', 'Expand or collapse the details'), onclick: () => this.setTall(!this.tall) });
     this.scroll = h('div', { class: 'ficha-cuerpo' }, this.body, this.fig, this.facts, this.rel, this.note);
     this.el = h('aside', { id: 'ficha', 'aria-labelledby': 'ficha-titulo', inert: true },
       grip, h('header', {}, h('div', { class: 'ficha-botones' }, copy, close), this.title, this.kind, this.tag, h('div', { class: 'ficha-acciones' }, this.go, this.enter)), this.scroll);
@@ -49,7 +50,7 @@ export class Panel {
     }, { passive: true });
   }
   get sheet() {
-    return innerWidth < 860;
+    return !wide();
   }
   setTall(v: boolean) {
     this.tall = v;
@@ -58,12 +59,12 @@ export class Panel {
   }
   private async copy() {
     if (!this.obj) return;
-    const url = `${location.origin}${location.pathname}#${this.obj.id}`;
+    const url = `${langUrl(LANG).replace(/#.*/, '')}#${this.obj.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      this.onNotice?.('Enlace copiado');
+      this.onNotice?.(L('Enlace copiado', 'Link copied'));
     } catch {
-      this.onNotice?.(`Copia este enlace: ${url}`);
+      this.onNotice?.(L(`Copia este enlace: ${url}`, `Copy this link: ${url}`));
     }
   }
   show(o: Obj) {
@@ -76,7 +77,7 @@ export class Panel {
     this.title.classList.toggle('largo', o.name.length > 16);
     const host = o.parent && o.kind !== 'planeta' && o.kind !== 'enano' ? this.atlas.get(o.parent)?.name : '';
     this.kind.textContent = host ? `${kind} ${ofName(host)}` : kind;
-    this.kind.hidden = i.tagline.toLowerCase().startsWith(kind.toLowerCase()) || (o.kind === 'constelación' && !i.tagline.startsWith('En latín'));
+    this.kind.hidden = i.tagline.toLowerCase().startsWith(kind.toLowerCase()) || (o.kind === 'constelación' && this.e.sky.byId(o.id)?.culture.id !== 'moderna');
     this.tag.textContent = i.tagline;
     this.body.replaceChildren(...i.body.map((t) => h('p', {}, t)));
     this.fig.replaceChildren(...[sizeFigure(o)].filter((x): x is HTMLElement => !!x));
@@ -91,7 +92,7 @@ export class Panel {
     const rel = (i.related ?? []).filter((id) => id !== o.id).map((id) => this.atlas.get(id)).filter((x): x is Obj => !!x);
     this.rel.replaceChildren();
     if (rel.length) {
-      this.rel.append(h('h3', {}, 'Seguir desde aquí'), h('ul', {}, ...rel.map((r) => {
+      this.rel.append(h('h3', {}, L('Seguir desde aquí', 'Continue from here')), h('ul', {}, ...rel.map((r) => {
         const b = h('button', { type: 'button', onclick: () => this.onTravel?.(r) }, h('i', { style: `--c:${r.color}` }), r.name);
         return h('li', {}, b);
       })));
@@ -123,14 +124,14 @@ export class Panel {
       const { sky } = this.e;
       const own = sky.sel?.obj === this.obj;
       const one = sky.byId(this.obj.id)?.stars.length === 1;
-      this.act(own && sky.open ? '' : 'Verla en el cielo', one || (own && sky.aside) ? '' : 'Verla de lado', 'cielo');
+      this.act(own && sky.open ? '' : L('Verla en el cielo', 'See it in the sky'), one || (own && sky.aside) ? '' : L('Verla de lado', 'See it from the side'), 'cielo');
       return;
     }
     const o = this.obj;
     const here = o === rig.focus;
     const within = here && rig.within;
-    const into = !o?.inside ? '' : o.kind === 'galaxia' ? 'Entrar en la galaxia' : o.kind === 'cúmulo' ? 'Volar entre sus estrellas' : 'Entrar en la nebulosa';
-    this.act(within ? (o!.kind === 'cúmulo' ? 'Verlo desde fuera' : 'Verla desde fuera') : here || !o ? '' : `Viajar ${toName(o.name)}`, within ? '' : into, 'volar');
+    const into = !o?.inside ? '' : o.kind === 'galaxia' ? L('Entrar en la galaxia', 'Enter the galaxy') : o.kind === 'cúmulo' ? L('Volar entre sus estrellas', 'Fly among its stars') : L('Entrar en la nebulosa', 'Enter the nebula');
+    this.act(within ? (o!.kind === 'cúmulo' ? L('Verlo desde fuera', 'See it from outside') : L('Verla desde fuera', 'See it from outside')) : here || !o ? '' : L(`Viajar ${toName(o.name)}`, `Travel ${toName(o.name)}`), within ? '' : into, 'volar');
   }
   hide() {
     if (!this.open) return;

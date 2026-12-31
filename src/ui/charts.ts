@@ -1,3 +1,4 @@
+import { L, LANG } from '../core/lang';
 import { Vector3 } from 'three';
 import { CEL_NORTH } from '../core/frames';
 import { CULTURES, type Culture } from '../data/skylore';
@@ -52,7 +53,7 @@ export function chart(sky: Sky, c: Con): SVGSVGElement {
 export class Charts {
   readonly el: HTMLDialogElement;
   onPick?: (c: Con) => void;
-  private tabs = h('nav', { class: 'cartas-tradiciones', 'aria-label': 'Tradiciones' });
+  private tabs = h('nav', { class: 'cartas-tradiciones', 'aria-label': L('Tradiciones', 'Traditions') });
   private title = h('h2', { id: 'cartas-titulo' });
   private intro = h('p', { class: 'cartas-intro' });
   private credit = h('p', { class: 'cartas-credito' });
@@ -66,11 +67,11 @@ export class Charts {
 
   constructor(private sky: Sky) {
     this.tabs.append(...CULTURES.map((c) => h('button', { type: 'button', 'data-c': c.id, onclick: () => void this.fill(c.id) }, c.name, ' ', h('small', {}, String(c.count)))));
-    this.find = h('input', { type: 'search', placeholder: 'Filtrar por nombre', 'aria-label': 'Filtrar por nombre', autocomplete: 'off', spellcheck: 'false' });
+    this.find = h('input', { type: 'search', placeholder: L('Filtrar por nombre', 'Filter by name'), 'aria-label': L('Filtrar por nombre', 'Filter by name'), autocomplete: 'off', spellcheck: 'false' });
     this.find.addEventListener('input', () => this.filter());
     this.body = h('div', { class: 'cartas-cuerpo' }, h('div', { class: 'cartas-cabeza' }, this.title, this.intro, this.find), this.grid, this.none, this.credit);
     this.el = h('dialog', { id: 'cartas', 'aria-labelledby': 'cartas-titulo' },
-      h('button', { class: 'icono', type: 'button', 'aria-label': 'Cerrar', onclick: () => this.el.close() }, icon('cerrar')), this.tabs, this.body);
+      h('button', { class: 'icono', type: 'button', 'aria-label': L('Cerrar', 'Close'), onclick: () => this.el.close() }, icon('cerrar')), this.tabs, this.body);
     this.el.addEventListener('click', (ev) => ev.target === this.el && this.el.close());
     // Cada carta se dibuja al asomar: China tiene más de trescientas.
     this.seen = new IntersectionObserver((es) => es.forEach((x) => {
@@ -104,15 +105,15 @@ export class Charts {
     } catch {
       this.grid.replaceChildren();
       this.none.hidden = false;
-      this.none.textContent = 'No se ha podido cargar esta tradición. Comprueba la conexión y vuelve a elegirla.';
+      this.none.textContent = L('No se ha podido cargar esta tradición. Comprueba la conexión y vuelve a elegirla.', 'This tradition could not be loaded. Check your connection and choose it again.');
       return;
     }
     if (this.culture !== c) return;
     this.seen.disconnect();
     const sorted = [...set];
-    if (c.id === 'moderna') sorted.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (c.id === 'moderna') sorted.sort((a, b) => a.name.localeCompare(b.name, LANG));
     this.items = sorted.map((con) => ({
-      c: con, key: norm(`${con.name} ${con.native} ${con.said}`),
+      c: con, key: norm(`${con.name} ${con.other} ${con.native} ${con.said}`),
       el: h('li', {}, h('button', { type: 'button', onclick: () => (this.el.close(), this.onPick?.(con)) }, h('span', {}, con.name), con.native || con.said ? h('small', {}, [con.native, con.said].filter(Boolean).join(', ')) : null)),
     }));
     this.grid.replaceChildren(...this.items.map((i) => i.el));
@@ -129,6 +130,6 @@ export class Charts {
       if (ok) n++;
     }
     this.none.hidden = n > 0;
-    this.none.textContent = `Ninguna se llama así en esta tradición. Prueba con otra palabra o cambia de tradición.`;
+    this.none.textContent = L(`Ninguna se llama así en esta tradición. Prueba con otra palabra o cambia de tradición.`, `Nothing in this tradition has that name. Try another word or switch traditions.`);
   }
 }

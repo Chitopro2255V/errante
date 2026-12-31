@@ -16,6 +16,7 @@ DATA = ROOT / "public" / "data"
 OUT = DATA / "cielos"
 TEX = ROOT / "public" / "textures" / "cielo"
 NAMES = json.load(open(Path(__file__).with_name("cielos_es.json")))
+ENGLISH = json.load(open(Path(__file__).with_name("cielos_en.json")))
 
 hip = {}
 for i, line in enumerate((DATA / "stars_meta.txt").read_text().split("\n")):
@@ -34,6 +35,12 @@ def po(culture):
         if m:
             out[text(m[1])] = text(m[2])
     return out
+
+
+def english(culture, key, c):
+    """Nombre inglés: el revisado a mano o, si no, el de Stellarium sin la aclaración entre paréntesis."""
+    name = ENGLISH.get(culture, {}).get(key) or re.sub(r"\s*\(.*\)$", "", c["common_name"]["english"])
+    return name[0].upper() + name[1:]
 
 
 def segments(lines):
@@ -77,7 +84,9 @@ def load(culture):
 west = load("western")
 cons = json.load(open(DATA / "constellations.json"))
 by = {{"Tra": "TrA"}.get(c["iau"], c["iau"]): c for c in west["constellations"]}
+assert set(ENGLISH["western"]) == {c["id"] for c in cons}
 for c in cons:
+    c["e"] = ENGLISH["western"][c["id"]]
     f = figure("western", by[c["id"]])
     if f:
         c["f"] = f
@@ -102,12 +111,12 @@ for culture in ["chinese", "indian", "japanese_moon_stations", "boorong", "hawai
             name = name[0] + name[1:].lower()
         native = re.sub(r"\s*\(.*\)$", "", cn.get("native") or NAMES["nativos"].get(f"{culture}/{key}", ""))
         said = NAMES["pronunciacion"].get(f"{culture}/{key}") or re.sub(r"\s*\(.*\)$", "", cn.get("pronounce", ""))
-        item = {"i": key.lower(), "n": name, "s": segs}
+        item = {"i": key.lower(), "n": name, "e": english(culture, key, c), "s": segs}
         if culture.startswith(("hawaiian", "tongan")):
             native = re.sub(r"[`'’]", "ʻ", native)
-        if native and native != name:
+        if native:
             item["l"] = native
-        if said and said != name:
+        if said:
             item["p"] = said
         f = figure(culture, c)
         if f:
@@ -122,6 +131,6 @@ for a in west["asterisms"]:
         segs, lost = segments(a["lines"])
         if lost:
             print("  trazos perdidos", key, lost)
-        res.append({"i": key.lower(), "n": NAMES["asterismos"][key], "s": segs})
+        res.append({"i": key.lower(), "n": NAMES["asterismos"][key], "e": english("asterismos", key, a), "s": segs})
 assert len(res) == len(NAMES["asterismos"])
 write(OUT / "asterismos.json", res)

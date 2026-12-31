@@ -48,14 +48,14 @@ describe('ZoomPath', () => {
 describe('formato', () => {
   it('elige la unidad según la escala', () => {
     expect(dist(6371)).toMatch(/km$/);
-    expect(dist(5.2 * AU)).toBe('5.2 ua');
-    expect(dist(4.24 * LY)).toBe('4.24 años luz');
-    expect(dist(2.5e6 * LY)).toBe('2.5 millones de años luz');
+    expect(dist(5.2 * AU)).toBe('5.2 au');
+    expect(dist(4.24 * LY)).toBe('4.24 light-years');
+    expect(dist(2.5e6 * LY)).toBe('2.5 million light-years');
     expect(lightTime(AU)).toBe('8.32 min');
   });
   it('números grandes', () => {
     expect(num(1234567, 3)).toBe('1,230,000');
-    expect(big(4.6e9)).toBe('4,600 millones');
-    expect(big(1e6)).toBe('1 millón');
+    expect(big(4.6e9)).toBe('4.6 billion');
+    expect(big(1e6)).toBe('1 million');
   });
 });

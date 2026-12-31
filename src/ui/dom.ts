@@ -33,4 +33,6 @@ export function icon(name: Icon): SVGSVGElement {
   t.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
   return t.content.firstChild as SVGSVGElement;
 }
+/** Ficha al lado: escritorio, tableta apaisada o teléfono tumbado. La misma condición, al revés, está en la hoja de estilos. */
+export const wide = () => matchMedia('(min-width: 860px), (min-width: 560px) and (max-height: 500px)').matches;
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

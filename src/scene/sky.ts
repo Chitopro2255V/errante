@@ -1,3 +1,4 @@
+import { L, LANG, LOCALE, cap } from '../core/lang';
 import { AdditiveBlending, BufferAttribute, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, BufferGeometry, Mesh, Scene, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
 import { dataUrl } from '../core/data';
 import { CEL_NORTH } from '../core/frames';
@@ -11,14 +12,17 @@ import type { StarSystems } from './systems';
 
 /** Archivo, ancho, alto y tres anclas: x, y, estrella. */
 type Fig = [string, number, number, ...number[]];
-interface Raw { id?: string; i?: string; n: string; l?: string; p?: string; s: number[]; f?: Fig }
+/** `n` español, `e` inglés (el significado, en las 88 oficiales), `l` nombre original, `p` pronunciación. */
+interface Raw { id?: string; i?: string; n: string; e: string; l?: string; p?: string; s: number[]; f?: Fig }
 
 export interface Con {
   id: string;
   /** Clave dentro de su tradición. */
   key: string;
   name: string;
-  /** Nombre original: latín, chino, boorong… */
+  /** Cómo se llama en el otro idioma, para el buscador. */
+  other: string;
+  /** Nombre original: latín, chino, boorong… En inglés las oficiales ya van en latín, y aquí queda su significado. */
   native: string;
   said: string;
   culture: Culture;
@@ -36,7 +40,7 @@ export interface Con {
 }
 
 const COLOR = '#9db8ec';
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2001, i, 15).toLocaleString(LOCALE, { month: 'long' }));
 const v = new Vector3();
 const a = new Vector3();
 const b = new Vector3();
@@ -60,11 +64,15 @@ export function bestMonth(ra: number): string {
 /** Desde qué latitudes se ve entera, con diez grados de margen sobre el horizonte. */
 export function whereSeen(dec: number, size: number): string {
   const s = Math.min(size, 18);
-  const lat = (x: number) => (Math.abs(x) < 2.5 ? 'l ecuador' : ` los ${Math.round(Math.abs(x) / 5) * 5}° ${x > 0 ? 'norte' : 'sur'}`);
+  const lat = (x: number) => {
+    const n = Math.round(Math.abs(x) / 5) * 5;
+    if (Math.abs(x) < 2.5) return L('l ecuador', ' the equator');
+    return x > 0 ? L(` los ${n}° norte`, ` ${n}° north`) : L(` los ${n}° sur`, ` ${n}° south`);
+  };
   const lo = dec + s - 80;
   const hi = dec - s + 80;
-  if (lo <= -45 && hi >= 55) return 'Desde casi todo el mundo';
-  return dec > 0 ? `Al norte de${lat(lo)}` : `Al sur de${lat(hi)}`;
+  if (lo <= -45 && hi >= 55) return L('Desde casi todo el mundo', 'From almost anywhere on Earth');
+  return dec > 0 ? L(`Al norte de${lat(lo)}`, `North of${lat(lo)}`) : L(`Al sur de${lat(hi)}`, `South of${lat(hi)}`);
 }
 
 const LINE_VERT = /* glsl */ `
@@ -192,9 +200,12 @@ export class Sky {
     for (const i of stars) size = Math.max(size, this.star(i, v).normalize().angleTo(dir));
     const ds = stars.map((i) => this.star(i, v).length()).sort((x, y) => x - y);
     const far = Math.min(ds[Math.floor((ds.length - 1) * 0.88)], ds[Math.floor((ds.length - 1) * 0.5)] * 3.2);
-    const c = { id: `con-${culture.id === 'moderna' ? '' : `${culture.id}-`}${key.toLowerCase()}`, key, name: r.n, native: r.l ?? '', said: r.p ?? '', culture, s: r.s, stars, dir, size, far, fig: r.f } as Con;
+    const modern = culture.id === 'moderna';
+    const en = modern ? r.l! : r.e;
+    const [name, other] = LANG === 'es' ? [r.n, en] : [en, r.n];
+    const c = { id: `con-${modern ? '' : `${culture.id}-`}${key.toLowerCase()}`, key, name, other, native: modern && LANG === 'en' ? r.e : r.l === name ? '' : r.l ?? '', said: r.p === name ? '' : r.p ?? '', culture, s: r.s, stars, dir, size, far, fig: r.f } as Con;
     c.obj = {
-      id: c.id, name: c.name, kind: 'constelación', sys: dir.clone().multiplyScalar(far * 0.5 * PC), loc: new Vector3(), radius: far * 0.6 * PC, view: 2.5, near: 0.02, up: CEL_NORTH, color: COLOR, alias: `${c.native} ${c.said} constelación`,
+      id: c.id, name: c.name, kind: 'constelación', sys: dir.clone().multiplyScalar(far * 0.5 * PC), loc: new Vector3(), radius: far * 0.6 * PC, view: 2.5, near: 0.02, up: CEL_NORTH, color: COLOR, alias: `${c.other} ${c.native} ${c.said} constelación constellation`,
       arrive: { dir: this.side(dir) }, info: () => this.info(c),
     };
     return c;
@@ -225,21 +236,23 @@ export class Sky {
     const { ra, dec } = equatorial(c.dir);
     const codes = this.codes(c);
     const names = codes.slice(0, 4).map((k) => systems.constellationName(k));
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0] ?? '';
+    if (codes.length > 4) names.push(L('otras', 'others'));
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${L('y', 'and')} ${names[names.length - 1]}` : names[0] ?? '';
+    const away = (i: number) => L(`${name(i)}, a ${dist(d(i))}`, `${name(i)}, ${dist(d(i))} away`);
     const story = modern ? STORY[c.key] : LORE[`${c.culture.id}/${c.key}`];
     const one = c.stars.length === 1;
     const body = story ? [story] : [];
-    if (!modern && list) body.push(one ? `Es una sola estrella, ${name(c.stars[0])}, que hoy pertenece a ${list}.` : `Une ${c.stars.length} estrellas que hoy pertenecen a ${list}${codes.length > 4 ? ' y otras' : ''}.`);
+    if (!modern && list) body.push(one ? L(`Es una sola estrella, ${name(c.stars[0])}, que hoy pertenece a ${list}.`, `It is a single star, ${name(c.stars[0])}, which today belongs to ${list}.`) : L(`Une ${c.stars.length} estrellas que hoy pertenecen a ${list}.`, `It joins ${c.stars.length} stars that today belong to ${list}.`));
     const first = c.stars[0];
-    const facts: Info['facts'] = [[one ? 'Estrella' : 'Estrella más brillante', `${name(first)}, magnitud ${num(this.mag(first), 3)}`]];
-    if (one) facts.push(['Distancia', dist(d(first))]);
-    else facts.push(['La más cercana', `${name(far[0])}, a ${dist(d(far[0]))}`], ['La más lejana', `${name(far[far.length - 1])}, a ${dist(d(far[far.length - 1]))}`]);
+    const facts: Info['facts'] = [[one ? L('Estrella', 'Star') : L('Estrella más brillante', 'Brightest star'), L(`${name(first)}, magnitud ${num(this.mag(first), 3)}`, `${name(first)}, magnitude ${num(this.mag(first), 3)}`)]];
+    if (one) facts.push([L('Distancia', 'Distance'), dist(d(first))]);
+    else facts.push([L('La más cercana', 'The closest'), away(far[0])], [L('La más lejana', 'The farthest'), away(far[far.length - 1])]);
     const m = bestMonth(ra);
-    facts.push(['Mejor momento', `${m[0].toUpperCase()}${m.slice(1)}, hacia las diez de la noche`], ['Se ve', whereSeen(dec, (c.size * 180) / Math.PI)]);
+    facts.push([L('Mejor momento', 'Best time'), L(`${cap(m)}, hacia las diez de la noche`, `${m}, around ten at night`)], [L('Se ve', 'Visible'), whereSeen(dec, (c.size * 180) / Math.PI)]);
     const related = modern ? NEAR[c.key] ?? [] : codes.slice(0, 3).map((k) => `con-${k.toLowerCase()}`);
     return {
-      tagline: modern ? `En latín, ${c.native}` : `${c.native || c.said ? `${[c.native, c.said].filter(Boolean).join(', ')}. ` : ''}${c.culture.what[0].toUpperCase()}${c.culture.what.slice(1)}`,
-      body, facts, related, note: one ? c.culture.credit : `Sus estrellas solo parecen juntas vistas desde aquí. ${c.culture.credit}`,
+      tagline: modern ? L(`En latín, ${c.native}`, c.native) : `${c.native || c.said ? `${[c.native, c.said].filter(Boolean).join(', ')}. ` : ''}${cap(c.culture.what)}`,
+      body, facts, related, note: one ? c.culture.credit : L(`Sus estrellas solo parecen juntas vistas desde aquí. ${c.culture.credit}`, `Its stars only look close together from here. ${c.culture.credit}`),
     };
   }
 

@@ -1,3 +1,4 @@
+import { L } from '../core/lang';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, Group, LineSegments, Mesh, Quaternion, Scene, ShaderMaterial, Vector3 } from 'three';
 import { dataUrl } from '../core/data';
 import { basisFor, radec } from '../core/frames';
@@ -106,8 +107,8 @@ export class Pulsars {
       id, name, kind: 'púlsar', sys: pos, loc: new Vector3(), radius: RNS, view: 15, near: 1.4, up, color: magnetar ? '#d9a0ff' : '#9cc2ff', alias, arrive: { elev: 14 }, label: { prio, max: prio > 50 ? 1200 * PC : 60 * PC, min: 0 },
       info: () => ({
         tagline, body, related: related ?? ['pulsar-del-cangrejo'],
-        facts: [['Periodo de rotación', P < 1 ? `${num(P * 1000, 4)} ms` : `${num(P, 4)} s`], ['Vueltas por segundo', num(1 / P, 3)], ['Distancia', dist(D)], ['La luz que vemos salió hace', lightTime(D)], ['Radio', '≈ 12 km'], ['Masa típica', '1.4 soles']] as Fact[],
-        note: 'El giro se muestra a cámara lenta. Los haces y las líneas de campo magnético son invisibles al ojo; aquí se dibujan para entender la geometría.',
+        facts: [[L('Periodo de rotación', 'Rotation period'), P < 1 ? `${num(P * 1000, 4)} ms` : `${num(P, 4)} s`], [L('Vueltas por segundo', 'Turns per second'), num(1 / P, 3)], [L('Distancia', 'Distance'), dist(D)], [L('La luz que vemos salió hace', 'The light we see left'), lightTime(D)], [L('Radio', 'Radius'), '≈ 12 km'], [L('Masa típica', 'Typical mass'), L('1.4 soles', '1.4 Suns')]] as Fact[],
+        note: L('El giro se muestra a cámara lenta. Los haces y las líneas de campo magnético son invisibles al ojo; aquí se dibujan para entender la geometría.', 'The spin is shown in slow motion. The beams and magnetic field lines are invisible to the eye; they are drawn here to make the geometry clear.'),
       }),
     };
     this.map.set(obj, { obj, P, magnetar, seed: hash(id) });
@@ -117,7 +118,7 @@ export class Pulsars {
     const [n, P] = this.names[i];
     const id = `psr-${n.toLowerCase().replace(/\+/g, 'p').replace(/[^a-z0-9]+/g, '-')}`;
     for (const o of this.map.keys()) if (o.id === id) return o;
-    return this.make(id, `PSR ${n.replace(/_P$/, '')}`, new Vector3().fromArray(this.pos, i * 3).multiplyScalar(PC), P || 1, P < 0.03 ? 'Púlsar de milisegundos' : 'Púlsar', [P < 0.03 ? 'Una estrella de neutrones vieja que volvió a acelerar robando gas a una compañera. Es un reloj tan preciso como los atómicos.' : 'El núcleo colapsado de una estrella masiva. Sus haces de radio barren el espacio como un faro, y cada vez que uno apunta hacia aquí registramos un pulso.'], 40);
+    return this.make(id, `PSR ${n.replace(/_P$/, '')}`, new Vector3().fromArray(this.pos, i * 3).multiplyScalar(PC), P || 1, P < 0.03 ? L('Púlsar de milisegundos', 'Millisecond pulsar') : L('Púlsar', 'Pulsar'), [P < 0.03 ? L('Una estrella de neutrones vieja que volvió a acelerar robando gas a una compañera. Es un reloj tan preciso como los atómicos.', 'An old neutron star that sped up again by stealing gas from a companion. It keeps time as precisely as an atomic clock.') : L('El núcleo colapsado de una estrella masiva. Sus haces de radio barren el espacio como un faro, y cada vez que uno apunta hacia aquí registramos un pulso.', 'The collapsed core of a massive star. Its radio beams sweep through space like a lighthouse, and every time one points our way we record a pulse.')], 40);
   }
   byId(id: string): Obj | undefined {
     for (const o of this.map.keys()) if (o.id === id) return o;

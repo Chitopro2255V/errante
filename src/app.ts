@@ -1,5 +1,6 @@
+import { L, LANG, setLang } from './core/lang';
 import { Vector3 } from 'three';
-import { Atlas, ofName, toName } from './atlas';
+import { Atlas, atName, ofName, toName } from './atlas';
 import { LY, speed } from './core/units';
 import type { Obj } from './core/types';
 import { TOUR } from './data/tour';
@@ -7,7 +8,7 @@ import type { Engine } from './engine';
 import { Pilot } from './pilot';
 import { SkyMode } from './skymode';
 import { about } from './ui/about';
-import { h, icon, reduced, type Icon } from './ui/dom';
+import { h, icon, reduced, wide, type Icon } from './ui/dom';
 import { Hud } from './ui/hud';
 import { bindInput } from './ui/input';
 import { Labels } from './ui/labels';
@@ -70,10 +71,12 @@ export class App {
     this.sky = new SkyMode(e, this.atlas);
     const tool = (i: Icon, name: string, fn?: () => void, extra: Record<string, string> = {}) => h('button', { type: 'button', class: 'util', ...(fn ? { onclick: fn } : {}), ...extra }, icon(i), h('span', {}, name));
     const head = h('header', { id: 'cabecera' },
-      h('button', { type: 'button', class: 'marca', title: 'Volver a la Tierra', onclick: () => this.go('tierra') }, 'Errante'),
+      h('button', { type: 'button', class: 'marca', title: L('Volver a la Tierra', 'Back to Earth'), onclick: () => this.go('tierra') }, 'Errante'),
       h('div', { class: 'utiles' },
-        tool('buscar', 'Buscar', () => this.search.open(), { 'aria-keyshortcuts': '/' }), tool('volar', 'Volar', () => this.fly(!this.flying), { id: 'volar', 'aria-keyshortcuts': 'v' }), tool('cielo', 'Constelaciones', () => this.heavens(), { id: 'constelaciones', 'aria-keyshortcuts': 'c' }), tool('capas', 'Qué se muestra', undefined, { popovertarget: 'capas' }), tool('ruta', 'Recorrido', () => this.startTour()), tool('ayuda', 'Ayuda', () => this.info.showModal())));
-    this.flight.append(this.flightText, h('button', { type: 'button', class: 'texto', onclick: () => e.rig.skip() }, 'Llegar ya'));
+        tool('buscar', L('Buscar', 'Search'), () => this.search.open(), { 'aria-keyshortcuts': '/' }), tool('volar', L('Volar', 'Fly'), () => this.fly(!this.flying), { id: 'volar', 'aria-keyshortcuts': 'v' }), tool('cielo', L('Constelaciones', 'Constellations'), () => this.heavens(), { id: 'constelaciones', 'aria-keyshortcuts': 'c' }), tool('capas', L('Qué se muestra', 'What to show'), undefined, { popovertarget: 'capas' }), tool('ruta', L('Recorrido', 'Tour'), () => this.startTour()), tool('ayuda', L('Ayuda', 'Help'), () => this.info.showModal()),
+        // Se escribe en el idioma al que lleva, para quien no entienda el actual.
+        h('button', { type: 'button', class: 'util otro-idioma', lang: LANG === 'es' ? 'en' : 'es', title: L('Switch to English', 'Cambiar a español'), 'aria-label': L('Switch to English', 'Cambiar a español'), onclick: () => setLang(LANG === 'es' ? 'en' : 'es') }, L('EN', 'ES'))));
+    this.flight.append(this.flightText, h('button', { type: 'button', class: 'texto', onclick: () => e.rig.skip() }, L('Llegar ya', 'Arrive now')));
     $('#rotulos').append(this.hint);
     document.body.append(head, this.ruler.el, this.time.el, this.flight, this.hud.sight, this.hud.el, this.hud.stick, this.sky.dock.el, this.tour.el, this.panel.el, this.layers.el, this.search.el, this.sky.charts.el, this.info, this.toast, this.voice);
 
@@ -87,7 +90,7 @@ export class App {
     this.sky.onChange = () => this.flyClass();
     this.sky.onBack = (o, d) => this.travel(o, d);
     this.sky.onNotice = (t) => this.notice(t);
-    this.sky.room = () => (!this.panel.open ? [1, 1] : innerWidth >= 860 ? [1 - this.panel.el.offsetWidth / innerWidth, 0.86] : [1, this.panel.tall ? 0.3 : 0.6]);
+    this.sky.room = () => (!this.panel.open ? [1, 1] : wide() ? [1 - this.panel.el.offsetWidth / innerWidth, 0.86] : [1, this.panel.tall ? 0.3 : 0.6]);
     e.onSky = () => this.atlas.refresh();
     this.panel.onNotice = (t) => this.notice(t);
     this.ruler.onMark = (m) => this.go(m.id, m.dist);
@@ -139,7 +142,7 @@ export class App {
     this.fadeGoal = 0;
     if (id && !e.solar.get(id)) {
       this.leaveIntro();
-      this.notice('Cargando los catálogos…', 60);
+      this.notice(L('Cargando los catálogos…', 'Loading the catalogs…'), 60);
       await loaded;
       this.notice('');
     } else await Promise.race([e.solar.preload(), new Promise((r) => setTimeout(r, 6000))]);
@@ -157,7 +160,7 @@ export class App {
     } else if (id) {
       this.leaveIntro();
       this.panel.show(e.rig.focus);
-      this.notice(`No hay ningún lugar llamado «${id}». Estás en la Tierra.`);
+      this.notice(L(`No hay ningún lugar llamado «${id}». Estás en la Tierra.`, `There is no place called “${id}”. You are at Earth.`));
     }
     this.fadeGoal = 1;
     document.body.classList.add('lista');
@@ -175,7 +178,7 @@ export class App {
   go(id: string, d?: number) {
     const o = this.atlas.get(id);
     if (o) return this.travel(o, d);
-    this.notice(this.e.ready ? 'Ese lugar no está en el catálogo.' : 'Los catálogos aún se están cargando. Prueba en unos segundos.');
+    this.notice(this.e.ready ? L('Ese lugar no está en el catálogo.', 'That place is not in the catalog.') : L('Los catálogos aún se están cargando. Prueba en unos segundos.', 'The catalogs are still loading. Try again in a few seconds.'));
   }
   /** Entra o sale del vuelo libre. */
   fly(on: boolean) {
@@ -194,11 +197,11 @@ export class App {
       if (!this.pilot.start()) return;
       this.hud.start(matchMedia('(pointer: coarse)').matches);
       this.stage.focus({ preventScroll: true });
-      this.voice.textContent = 'Vuelo libre';
+      this.voice.textContent = L('Vuelo libre', 'Free flight');
     } else {
       this.pilot.stop();
       this.panel.show(rig.focus);
-      this.voice.textContent = `Fin del vuelo, cerca ${ofName(rig.focus.name)}`;
+      this.voice.textContent = L(`Fin del vuelo, cerca ${ofName(rig.focus.name)}`, `End of the flight, near ${atName(rig.focus.name).slice(3)}`);
       history.replaceState(null, '', `#${rig.focus.id}`);
     }
     this.flyClass();
@@ -256,9 +259,9 @@ export class App {
       } else {
         rig.flyTo(o, { star, dist: d, dir });
         rig.abs(last);
-        this.flightText.textContent = `Viajando ${toName(o.name)}`;
+        this.flightText.textContent = L(`Viajando ${toName(o.name)}`, `Traveling ${toName(o.name)}`);
       }
-      this.voice.textContent = `Viajando ${toName(o.name)}`;
+      this.voice.textContent = L(`Viajando ${toName(o.name)}`, `Traveling ${toName(o.name)}`);
     }
     if (!this.tour.active) this.panel.show(o);
     this.panel.sync();
@@ -275,7 +278,7 @@ export class App {
     if (this.flying) this.pilot.stop(), this.flyClass();
     if (!this.tour.active) this.panel.show(o);
     await this.sky.aside(c);
-    this.voice.textContent = `${o.name}, vista de lado`;
+    this.voice.textContent = L(`${o.name}, vista de lado`, `${o.name}, seen from the side`);
     this.panel.sync();
     this.layout();
     if (!this.e.rig.flight) this.arrived(o);
@@ -286,8 +289,8 @@ export class App {
       return;
     }
     history.replaceState(null, '', `#${o.id}`);
-    document.title = `${o.name} en Errante`;
-    this.voice.textContent = `Has llegado ${toName(o.name)}`;
+    document.title = L(`${o.name} en Errante`, `${o.name} on Errante`);
+    this.voice.textContent = L(`Has llegado ${toName(o.name)}`, `You have arrived ${atName(o.name)}`);
     this.panel.sync();
     if (this.tour.active) this.tour.arrive();
     this.arrival?.();
@@ -307,7 +310,7 @@ export class App {
     if (this.flying) this.fly(false);
     this.sky.leave();
     if (!this.e.ready) {
-      this.notice('Preparando el recorrido…', 30);
+      this.notice(L('Preparando el recorrido…', 'Getting the tour ready…'), 30);
       while (!this.e.ready) await new Promise((r) => setTimeout(r, 120));
       this.notice('');
     }
@@ -436,16 +439,16 @@ export class App {
   private layout() {
     const W = innerWidth;
     const g = this.e.rig.shiftGoal;
-    const wide = W >= 860;
+    const side = wide();
     g.x = g.y = 0;
-    if (this.intro) wide ? (g.x = 0.42) : (g.y = -0.42);
-    else if (this.tour.active) wide ? (g.x = 0.2) : (g.y = 0.34);
+    if (this.intro) side ? (g.x = 0.42) : (g.y = -0.42);
+    else if (this.tour.active) side ? (g.x = innerHeight > 500 ? 0.2 : 0.4) : (g.y = 0.34);
     else if (this.panel.open) {
-      if (wide) (g.x = -this.panel.el.offsetWidth / W), (g.y = this.e.sky.open ? 0.1 : 0);
+      if (side) (g.x = -this.panel.el.offsetWidth / W), (g.y = this.e.sky.open ? 0.1 : 0);
       else g.y = Math.min(0.62, (this.panel.tall ? 0.78 : 0.34));
     }
     document.body.classList.toggle('con-ficha', this.panel.open);
-    document.body.style.setProperty('--ficha', this.panel.open && wide ? `${this.panel.el.offsetWidth}px` : '0px');
+    document.body.style.setProperty('--ficha', this.panel.open && side ? `${this.panel.el.offsetWidth}px` : '0px');
     this.tick = 1;
     this.sky.refit();
   }
@@ -479,7 +482,7 @@ export class App {
       const s = v.distanceTo(last) / Math.max(dt, 1e-3);
       last.copy(v);
       if (this.e.frame % 6 === 0) {
-        this.flightText.textContent = this.sky.open ? 'De camino al mirador de constelaciones' : `Viajando ${toName(rig.flight.to.name)}, a ${speed(s)}`;
+        this.flightText.textContent = this.sky.open ? L('De camino al mirador de constelaciones', 'On the way to the constellation viewpoint') : L(`Viajando ${toName(rig.flight.to.name)}, a ${speed(s)}`, `Traveling ${toName(rig.flight.to.name)} at ${speed(s)}`);
       }
     }
     if ((this.tick -= dt) <= 0 || this.e.frame % 40 === 0) {

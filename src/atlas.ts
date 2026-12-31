@@ -1,3 +1,4 @@
+import { L, LANG, cap, twin } from './core/lang';
 import { Vector3 } from 'three';
 import type { Kind, Obj } from './core/types';
 import { AU } from './core/units';
@@ -6,8 +7,8 @@ import { hubbleName } from './data/galaxies';
 import { STARS } from './data/stars';
 
 export const KIND_NAME: Record<Kind, string> = {
-  sol: 'Estrella', planeta: 'Planeta', enano: 'Planeta enano', luna: 'Luna', cometa: 'Cometa', sonda: 'Sonda espacial', cinturón: 'Cinturón', estrella: 'Estrella', exoplaneta: 'Exoplaneta', 'agujero negro': 'Agujero negro',
-  púlsar: 'Púlsar', nebulosa: 'Nebulosa', cúmulo: 'Cúmulo de estrellas', galaxia: 'Galaxia', estructura: 'Estructura cósmica', cosmos: 'Universo', constelación: 'Constelación',
+  sol: L('Estrella', 'Star'), planeta: L('Planeta', 'Planet'), enano: L('Planeta enano', 'Dwarf planet'), luna: L('Luna', 'Moon'), cometa: L('Cometa', 'Comet'), sonda: L('Sonda espacial', 'Space probe'), cinturón: L('Cinturón', 'Belt'), estrella: L('Estrella', 'Star'), exoplaneta: L('Exoplaneta', 'Exoplanet'), 'agujero negro': L('Agujero negro', 'Black hole'),
+  púlsar: L('Púlsar', 'Pulsar'), nebulosa: L('Nebulosa', 'Nebula'), cúmulo: L('Cúmulo de estrellas', 'Star cluster'), galaxia: L('Galaxia', 'Galaxy'), estructura: L('Estructura cósmica', 'Cosmic structure'), cosmos: L('Universo', 'Universe'), constelación: L('Constelación', 'Constellation'),
 };
 const SOLID = new Set<Kind>(['sol', 'planeta', 'enano', 'luna', 'cometa', 'estrella', 'exoplaneta', 'agujero negro', 'púlsar']);
 const SOLAR = new Set<Kind>(['sol', 'planeta', 'enano', 'luna', 'cometa', 'sonda']);
@@ -19,13 +20,22 @@ function article(name: string): '' | 'el' | 'la' {
   return '';
 }
 const low = (n: string) => n.replace(/^(Las|Los) /, (x) => x.toLowerCase());
-export const toName = (n: string) => (article(n) === 'el' ? `al ${n}` : article(n) ? `a la ${n}` : `a ${low(n)}`);
-export const ofName = (n: string) => (article(n) === 'el' ? `del ${n}` : article(n) ? `de la ${n}` : `de ${low(n)}`);
+/** Nombre inglés dentro de una frase: «the Sun», «Mars», «the Crab Nebula». */
+function inEnglish(n: string): string {
+  if (/^(The|Observable|Companion|Donor|Central) /.test(n)) return n.startsWith('The ') ? `the ${n.slice(4)}` : `the ${n[0].toLowerCase()}${n.slice(1)}`;
+  if (/^(Bode|Barnard)'s /.test(n)) return n;
+  return /^(Sun|Moon|Great Attractor|Southern Pinwheel)$|(Nebula|Galaxy|Galaxies|Cluster|Cloud|Void|Supercluster|Pulsar|Group|Milky Way)$/.test(n) ? `the ${n}` : n;
+}
+/** «al Sol», «a la Tierra»; en inglés, «to the Sun», «to Earth». */
+export const toName = (n: string) => (LANG === 'en' ? `to ${inEnglish(n)}` : article(n) === 'el' ? `al ${n}` : article(n) ? `a la ${n}` : `a ${low(n)}`);
+export const ofName = (n: string) => (LANG === 'en' ? `of ${inEnglish(n)}` : article(n) === 'el' ? `del ${n}` : article(n) ? `de la ${n}` : `de ${low(n)}`);
+/** En español se llega «a» un sitio; en inglés se llega «at». */
+export const atName = (n: string) => (LANG === 'en' ? `at ${inEnglish(n)}` : toName(n));
 
 export interface Entry {
   name: string;
   sub: string;
-  /** Texto normalizado para buscar. */
+  /** Texto normalizado para buscar: sus nombres en los dos idiomas, separados por «|», y tras «||» todo lo demás. */
   key: string;
   /** Peso: los destinos con ficha propia van primero. */
   w: number;
@@ -35,6 +45,8 @@ export interface Entry {
   obj?: () => Obj | undefined;
 }
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9α-ω+]+/g, ' ').trim();
+
+const keyOf = (names: string[], rest = '') => `${names.map(norm).filter(Boolean).join(' | ')} || ${norm(rest)}`;
 
 /** Colección de todo lo visitable: por identificador, por nombre y por lo que hay bajo el puntero. */
 export class Atlas {
@@ -148,13 +160,13 @@ export class Atlas {
       if (seen.has(o.id)) return;
       seen.add(o.id);
       const host = o.parent ? this.get(o.parent)?.name : undefined;
-      out.push({ id: o.id, name: o.name, sub: host && o.kind !== 'planeta' && o.kind !== 'enano' ? `${KIND_NAME[o.kind]}, ${host}` : KIND_NAME[o.kind], key: norm(`${o.name} | ${o.alias ?? ''}`), w, color: o.color });
+      out.push({ id: o.id, name: o.name, sub: host && o.kind !== 'planeta' && o.kind !== 'enano' ? `${KIND_NAME[o.kind]}, ${host}` : KIND_NAME[o.kind], key: keyOf([o.name, twin(o.name)], o.alias), w, color: o.color });
     };
     for (const o of this.candidates()) if (o.kind !== 'constelación') add(o, 60 + (o.label?.prio ?? 40) * 0.4);
     for (const set of sky.sets.values()) {
       for (const c of set) {
         const own = c.culture.id === 'moderna';
-        out.push({ name: c.name, sub: own ? 'Constelación' : `${c.culture.what[0].toUpperCase()}${c.culture.what.slice(1)}`, key: norm(`${c.name} | ${c.native} ${c.said} constelacion`), w: own ? 58 : c.culture.id === 'asterismos' ? 50 : 16, color: c.obj.color, id: c.id });
+        out.push({ name: c.name, sub: own ? L('Constelación', 'Constellation') : cap(c.culture.what), key: keyOf([c.name, c.other], `${c.native} ${c.said} constelacion constellation`), w: own ? 58 : c.culture.id === 'asterismos' ? 50 : 16, color: c.obj.color, id: c.id });
       }
     }
     const lead = new Set(systems.featuredObjs().map((o) => o.id));
@@ -165,22 +177,22 @@ export class Atlas {
       const name = systems.starName(i);
       if (!id || lead.has(id)) return;
       const c = systems.constellationName(m[6]);
-      out.push({ name, sub: `Estrella en ${c}`, key: norm(`${name} | ${m[4] ? `${m[4]} ${m[6]} ` : ''}${id.replace('-', ' ')} ${m[1] ? `hd ${m[1]}` : ''}`), w: m[3] ? 46 : 30, color: '#dfe7ff', obj: () => systems.byStar(i) });
+      out.push({ name, sub: L(`Estrella en ${c}`, `Star in ${c}`), key: keyOf([name], `${m[4] ? `${m[4]} ${m[6]} ` : ''}${id.replace('-', ' ')} ${m[1] ? `hd ${m[1]}` : ''}`), w: m[3] ? 46 : 30, color: '#dfe7ff', obj: () => systems.byStar(i) });
     });
     const known = new Set(STARS.map((d) => d.exo));
     systems.exo.forEach((s, k) => {
-      if (!known.has(s[0])) out.push({ name: s[0], sub: s[8].length === 1 ? 'Sistema con un planeta' : `Sistema con ${s[8].length} planetas`, key: norm(s[0]), w: 34 + s[8].length, color: '#ffd9a0', obj: () => systems.byExo(k) });
-      for (const p of s[8]) out.push({ name: p[0], sub: `Exoplaneta, descubierto en ${p[7]}`, key: norm(p[0]), w: 28, color: '#7fe0b4', obj: () => (systems.byExo(k), this.get(p[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))) });
+      if (!known.has(s[0])) out.push({ name: s[0], sub: s[8].length === 1 ? L('Sistema con un planeta', 'System with one planet') : L(`Sistema con ${s[8].length} planetas`, `System with ${s[8].length} planets`), key: keyOf([s[0]]), w: 34 + s[8].length, color: '#ffd9a0', obj: () => systems.byExo(k) });
+      for (const p of s[8]) out.push({ name: p[0], sub: L(`Exoplaneta, descubierto en ${p[7]}`, `Exoplanet, discovered in ${p[7]}`), key: keyOf([p[0]]), w: 28, color: '#7fe0b4', obj: () => (systems.byExo(k), this.get(p[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))) });
     });
     const drawn = new Set([...cosmos.gals.values()].filter((g) => g.featured).map((g) => g.idx));
     cosmos.meta.forEach((m, i) => {
       if (drawn.has(i)) return;
       const name = cosmos.catName(i);
       const cat = m[0].replace(/^([A-Z]+)0*(\d)/, '$1 $2');
-      out.push({ name, sub: `${hubbleName(m[3])}${name !== cat ? `, ${cat}` : ''}`, key: norm(`${name} | ${m[1]} ${cat} ${cat.replace(' ', '')} ${m[2]}`), w: m[1] || m[2] ? 38 : 20, color: '#b7c9ff', obj: () => cosmos.byIndex(i) });
+      out.push({ name, sub: `${hubbleName(m[3])}${name !== cat ? `, ${cat}` : ''}`, key: keyOf([name, twin(name)], `${m[1]} ${cat} ${cat.replace(' ', '')} ${m[2]}`), w: m[1] || m[2] ? 38 : 20, color: '#b7c9ff', obj: () => cosmos.byIndex(i) });
     });
-    pulsars.names.forEach(([n], i) => out.push({ name: `PSR ${n}`, sub: 'Púlsar', key: norm(`psr ${n}`), w: 12, color: '#d3a8ff', obj: () => pulsars.byIndex(i) }));
-    markers.cnames.forEach((n, i) => out.push({ name: n.replace(/_/g, ' '), sub: 'Cúmulo abierto', key: norm(n), w: 14, color: '#9fd0ff', obj: () => markers.clusterAt(i) }));
+    pulsars.names.forEach(([n], i) => out.push({ name: `PSR ${n}`, sub: L('Púlsar', 'Pulsar'), key: keyOf([`psr ${n}`]), w: 12, color: '#d3a8ff', obj: () => pulsars.byIndex(i) }));
+    markers.cnames.forEach((n, i) => out.push({ name: n.replace(/_/g, ' '), sub: L('Cúmulo abierto', 'Open cluster'), key: keyOf([n]), w: 14, color: '#9fd0ff', obj: () => markers.clusterAt(i) }));
     return out;
   }
   /** Rehace el índice de búsqueda: han llegado datos nuevos. */
@@ -198,8 +210,8 @@ export class Atlas {
       let ok = true;
       for (const w of words) if (!e.key.includes(w)) { ok = false; break; }
       if (!ok) continue;
-      const own = e.key.split(' | ')[0];
-      const s = own === k ? 200 : own.startsWith(k) ? 90 - (own.length - k.length) * 0.7 : e.key.includes(` ${k}`) ? 55 : e.key.startsWith(k) ? 60 : 10;
+      let s = e.key.includes(` ${k}`) ? 55 : 10;
+      for (const own of e.key.split(' || ')[0].split(' | ')) s = Math.max(s, own === k ? 200 : own.startsWith(k) ? 90 - (own.length - k.length) * 0.7 : 0);
       hits.push([s + e.w, e]);
     }
     hits.sort((a, b) => b[0] - a[0]);

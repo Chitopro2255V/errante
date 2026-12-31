@@ -1,0 +1,38 @@
+{
+  "western": {
+    "And": "The chained maiden", "Ant": "The air pump", "Aps": "The bird of paradise", "Aqr": "The water bearer", "Aql": "The eagle", "Ara": "The altar", "Ari": "The ram", "Aur": "The charioteer",
+    "Boo": "The herdsman", "Cae": "The engraver's chisel", "Cam": "The giraffe", "Cnc": "The crab", "CVn": "The hunting dogs", "CMa": "The greater dog", "CMi": "The lesser dog", "Cap": "The sea goat",
+    "Car": "The keel", "Cas": "The seated queen", "Cen": "The centaur", "Cep": "The king", "Cet": "The sea monster", "Cha": "The chameleon", "Cir": "The drawing compass", "Col": "The dove",
+    "Com": "Berenice's hair", "CrA": "The southern crown", "CrB": "The northern crown", "Crv": "The crow", "Crt": "The cup", "Cru": "The Southern Cross", "Cyg": "The swan", "Del": "The dolphin",
+    "Dor": "The dolphinfish", "Dra": "The dragon", "Equ": "The foal", "Eri": "The river", "For": "The furnace", "Gem": "The twins", "Gru": "The crane", "Her": "The kneeling hero",
+    "Hor": "The clock", "Hya": "The water snake", "Hyi": "The southern water snake", "Ind": "The Indian", "Lac": "The lizard", "Leo": "The lion", "LMi": "The lesser lion", "Lep": "The hare",
+    "Lib": "The scales", "Lup": "The wolf", "Lyn": "The lynx", "Lyr": "The lyre", "Men": "Table Mountain", "Mic": "The microscope", "Mon": "The unicorn", "Mus": "The fly",
+    "Nor": "The set square", "Oct": "The octant", "Oph": "The serpent bearer", "Ori": "The hunter", "Pav": "The peacock", "Peg": "The winged horse", "Per": "The hero", "Phe": "The phoenix",
+    "Pic": "The painter's easel", "Psc": "The fishes", "PsA": "The southern fish", "Pup": "The stern", "Pyx": "The mariner's compass", "Ret": "The reticle", "Sge": "The arrow", "Sgr": "The archer",
+    "Sco": "The scorpion", "Scl": "The sculptor's workshop", "Sct": "The shield", "Ser": "The serpent", "Sex": "The sextant", "Tau": "The bull", "Tel": "The telescope", "Tri": "The triangle",
+    "TrA": "The southern triangle", "Tuc": "The toucan", "UMa": "The great bear", "UMi": "The little bear", "Vel": "The sails", "Vir": "The maiden", "Vol": "The flying fish", "Vul": "The fox"
+  },
+  "asterismos": {
+    "WHx": "Winter Hexagon", "WAs": "The W", "KSt": "Keystone of Hercules", "Kit": "The Kite", "Sal": "The Sail", "CoH": "The Coathanger", "VTa": "The V of Taurus", "GoP": "Guardians of the Pole",
+    "BDr": "Big Dipper", "HDr": "Dragon's Head", "Goa": "The Kids", "Urn": "Water Jar of Aquarius", "HWl": "Head of the Whale", "HSr": "Head of the Serpent", "HHy": "Head of Hydra", "Tea": "The Teapot", "Sic": "The Sickle", "Cir": "Circlet of Pisces", "FHA": "The Fish Hook"
+  },
+  "indian": {
+    "N01": "The Twin Physicians of the Gods", "N02": "She Who Bears", "N03": "Nurses of Kartikeya", "N04": "The Reddish One", "N05": "The Deer's Head", "N06": "The Moist One", "N07": "The Restorers of Goods",
+    "N08": "The Nourisher", "N09": "The Embrace", "N10": "The Bountiful One", "N11": "The Former Reddish One", "N12": "The Latter Reddish One", "N13": "The Hand", "N14": "The Bright One", "N15": "The Independent One",
+    "N16": "The Two-Branched One", "N17": "Follower of Radha", "N18": "The Eldest", "N19": "The Root", "N20": "The Former Invincible One", "N21": "The Latter Invincible One", "N22": "The Ear", "N23": "The Most Famous One",
+    "N24": "The Hundred Remedies", "N25": "The First Blessed Feet", "N26": "The Second Blessed Feet", "N27": "The Prosperous One", "N28": "The Victorious One"
+  },
+  "japanese_moon_stations": { "09": "Ox", "12": "Rooftop" },
+  "boorong": {
+    "Wjl": "Long-necked turtle", "Cwr": "The crow's wife", "Ydk": "Owlet-nightjar", "Cwp": "The eagle's wife", "Nln": "Malleefowl", "Otc": "The great fish", "Wpl": "Wedge-tailed eagle", "Tot": "Purple-crowned lorikeet",
+    "Lnk": "The girls", "Kul": "The two young men", "Wrn": "The galaxy", "Col": "Ant", "Tbg": "Needlewood hakea with birds", "Mar": "Meat ant"
+  },
+  "hawaiian_starlines": { "KOM": "The Canoe Bailer of Makaliʻi", "NAV": "The Navigator's Triangle", "LUP": "The Kite of Kawelo", "IWA": "The Chief Frigatebird", "HAN": "Cared For by the Moon" },
+  "tukano": { "001": "Jararaca, the pit viper", "003": "Shrimp", "004": "Jacundá, the pike cichlid", "006": "Group of stars", "007": "Moquém, the smoking grill", "008": "Adze handle" },
+  "tongan": { "010": "Cloud of ʻUvea", "007": "String of Fish" },
+  "sami": { "001": "Sarva, the elk", "002": "Favdna's bow and arrow", "003": "Galla's sons", "004": "The support of the sky", "005": "Favdna, the hunter", "006": "The runner", "007": "Morning star", "008": "Pack of dogs", "010": "The skiers" },
+  "maori": { "002": "Te Taura-o-te-waka-o-Tamarereti", "004": "The Great Canoe of Tama Rereti" },
+  "norse": { "004": "The Woman's Wagon", "005": "The Man's Wagon", "002": "The Wolf's Mouth", "006": "The Battlefield of the Æsir" },
+  "mongolian": { "002": "The Woman of the Five Stars" },
+  "blackfoot": { "002": "Ashes Chief and Stuck Behind" }
+}

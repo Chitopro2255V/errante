@@ -2,6 +2,8 @@
 
 https://universo-errante.vercel.app
 
+*A navigable atlas of the known universe, in English and Spanish.*
+
 Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes de la superficie de la Tierra al fondo cósmico de microondas, y cada objeto que se pulsa muestra su ficha.
 
 ![Errante](public/portada.jpg)
@@ -18,6 +20,12 @@ Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes d
 - **Gran escala**: Laniakea, la red cósmica y el borde del universo observable.
 
 La interfaz incluye buscador, control del tiempo, regla de escalas, recorrido guiado de 16 paradas y enlaces directos, como `/#saturno` o `/#con-ori`.
+
+## Idiomas
+
+La web abre en inglés. El español se elige en la portada o con el botón «ES» de la barra superior, y se recuerda para la próxima visita. En la dirección va como `?lang=es`, de modo que un enlace copiado en español se abre en español.
+
+Los dos textos se escriben juntos en el código, `L('Buscar', 'Search')`, y una prueba comprueba que ninguno se quede en el otro idioma. Los nombres de las constelaciones están en `scripts/cielos_es.json` y `scripts/cielos_en.json`.
 
 ## Volar
 
@@ -38,7 +46,7 @@ npm run dev
 | Orden | Qué hace |
 | --- | --- |
 | `npm run dev` | Servidor local en http://127.0.0.1:5173 |
-| `npm test` | Pruebas de efemérides, cámara, constelaciones y coherencia de los datos |
+| `npm test` | Pruebas de efemérides, cámara, constelaciones, idiomas y coherencia de los datos |
 | `npm run build` | Comprueba tipos y genera `dist/` |
 
 Parámetros útiles en la dirección: `?calidad=baja`, `?calidad=media` o `?calidad=alta`. Sin parámetro, la calidad se ajusta sola al equipo.
@@ -63,4 +71,4 @@ public       mapas y catálogos ya convertidos
 
 ## Créditos
 
-Autores y licencias de cada catálogo y mapa: [public/CREDITOS.md](public/CREDITOS.md). Los mapas de Plutón y Caronte solo permiten uso no comercial.
+Autores y licencias de cada catálogo y mapa: [public/CREDITOS.md](public/CREDITOS.md), y en inglés [public/CREDITS.md](public/CREDITS.md). Los mapas de Plutón y Caronte solo permiten uso no comercial.
