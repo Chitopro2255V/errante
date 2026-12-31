@@ -1,0 +1,27 @@
+{
+  "name": "paralaje",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Paralaje: atlas navegable del universo conocido, de la superficie de la Tierra al fondo cósmico de microondas.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/jost": "^6.0.1",
+    "@fontsource/spectral": "^6.0.2",
+    "astronomy-engine": "^2.1.19",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
