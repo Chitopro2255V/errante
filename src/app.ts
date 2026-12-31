@@ -55,7 +55,7 @@ export class App {
     this.layers = new Layers(e.ctx.opt);
     const tool = (i: Icon, name: string, fn?: () => void, extra: Record<string, string> = {}) => h('button', { type: 'button', class: 'util', ...(fn ? { onclick: fn } : {}), ...extra }, icon(i), h('span', {}, name));
     const head = h('header', { id: 'cabecera' },
-      h('button', { type: 'button', class: 'marca', title: 'Volver a la Tierra', onclick: () => this.go('tierra') }, 'Paralaje'),
+      h('button', { type: 'button', class: 'marca', title: 'Volver a la Tierra', onclick: () => this.go('tierra') }, 'Errante'),
       h('div', { class: 'utiles' },
         tool('buscar', 'Buscar', () => this.search.open(), { 'aria-keyshortcuts': '/' }), tool('capas', 'Qué se muestra', undefined, { popovertarget: 'capas' }), tool('ruta', 'Recorrido', () => this.startTour()), tool('ayuda', 'Ayuda y fuentes', () => this.info.showModal())));
     this.flight.append(this.flightText, h('button', { type: 'button', class: 'texto', onclick: () => e.rig.skip() }, 'Llegar ya'));
@@ -160,7 +160,7 @@ export class App {
   }
   private arrived(o: Obj) {
     history.replaceState(null, '', `#${o.id}`);
-    document.title = `${o.name} en Paralaje`;
+    document.title = `${o.name} en Errante`;
     this.voice.textContent = `Has llegado ${toName(o.name)}`;
     this.panel.sync();
     if (this.tour.active) this.tour.arrive();

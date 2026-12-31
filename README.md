@@ -1,8 +1,8 @@
-# Paralaje
+# Errante
 
 Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes de la superficie de la Tierra al fondo cósmico de microondas, y cada objeto que se pulsa muestra su ficha.
 
-![Paralaje](public/portada.jpg)
+![Errante](public/portada.jpg)
 
 ## Qué contiene
 

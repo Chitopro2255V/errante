@@ -1,9 +1,9 @@
 {
-  "name": "paralaje",
+  "name": "errante",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Paralaje: atlas navegable del universo conocido, de la superficie de la Tierra al fondo cósmico de microondas.",
+  "description": "Errante: atlas navegable del universo conocido, de la superficie de la Tierra al fondo cósmico de microondas.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

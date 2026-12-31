@@ -1,6 +1,6 @@
-# Créditos y licencias de Paralaje
+# Créditos y licencias de Errante
 
-Paralaje se apoya en catálogos e imágenes que otras personas e instituciones publicaron para que se pudieran reutilizar. Esta es la lista completa.
+Errante se apoya en catálogos e imágenes que otras personas e instituciones publicaron para que se pudieran reutilizar. Esta es la lista completa.
 
 El uso no es comercial. Dos mapas, los de Plutón y Caronte, solo permiten ese uso: si alguien quiere aprovechar este proyecto con fines comerciales debe sustituirlos.
 
