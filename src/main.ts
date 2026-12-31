@@ -33,9 +33,12 @@ function start() {
     p.classList.add('fallo');
     p.textContent = L('Tu navegador no pudo iniciar WebGL 2, que dibuja toda la escena. Actualízalo o activa la aceleración por hardware en sus ajustes y recarga la página.', 'Your browser could not start WebGL 2, which draws the whole scene. Update it or turn on hardware acceleration in its settings, then reload the page.');
     document.querySelector('.portada-botones')!.remove();
-    document.body.classList.add('lista');
     return;
   }
+  // La portada se pinta antes del primer cuadro de la escena, que puede ocupar al navegador unos segundos.
+  const still = document.querySelector<HTMLImageElement>('#previa img')!;
+  engine.clock.lag = Number(still.dataset.giro) || 0;
+  const painted = Promise.race([still.src ? still.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 1500))]).then(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
   const home = engine.solar.get('tierra')!;
   engine.solar.tick();
   engine.rig.place(home, engine.rig.arrival(home, engine.starDir(home)));
@@ -44,8 +47,9 @@ function start() {
     console.error(err);
     app.notice(L('No se pudieron cargar los catálogos de estrellas y galaxias. Revisa la conexión y recarga la página.', 'The star and galaxy catalogs could not be loaded. Check your connection and reload the page.'), 20);
   });
-  if (!new URLSearchParams(location.search).has('manual')) engine.start();
+  if (!new URLSearchParams(location.search).has('manual')) void painted.then(() => engine.start());
   void app.begin(loaded);
   Object.assign(window, { __p: engine, __app: app });
+  document.getElementById(document.documentElement.dataset.pulsado ?? '')?.click();
 }
 start();

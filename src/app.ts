@@ -49,6 +49,10 @@ export class App {
   private flightText = h('span');
   private toastT = 0;
   private fadeGoal = 1;
+  /** La imagen de la portada sigue tapando la escena. `sharp`: la Tierra está completa; `rush`: alguien ya quiere moverse. */
+  private veiled = false;
+  private sharp = false;
+  private rush = false;
   private afterFade: (() => void) | null = null;
   private tick = 0;
   private arrival: (() => void) | null = null;
@@ -134,35 +138,50 @@ export class App {
     e.rig.shift.y = e.rig.shiftGoal.y;
   }
 
-  /** Entrada: la Tierra aparece desde el negro; con un enlace directo se va a su destino. */
+  /** Entrada: la portada se ve desde el principio y la escena la releva cuando está lista; con un enlace directo se va a su destino. */
   async begin(loaded: Promise<unknown>) {
     const { e } = this;
     const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) {
+      this.veiled = true;
+      // Quien quiera moverse ya no espera a la Tierra completa; si la conexión falla, tampoco se queda parado.
+      const hurry = () => {
+        this.rush = true;
+        setTimeout(() => (this.sharp = true), 5000);
+      };
+      for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, hurry, { once: true, passive: true });
+      await e.solar.preload();
+      this.sharp = true;
+      return;
+    }
     e.post.fade = 0;
     this.fadeGoal = 0;
-    if (id && !e.solar.get(id)) {
-      this.leaveIntro();
-      this.notice(L('Cargando los catálogos…', 'Loading the catalogs…'), 60);
-      await loaded;
-      this.notice('');
-    } else await Promise.race([e.solar.preload(), new Promise((r) => setTimeout(r, 6000))]);
+    this.leaveIntro();
+    this.notice(L('Cargando…', 'Loading…'), 60);
+    if (e.solar.get(id)) await Promise.race([e.solar.preload(id), new Promise((r) => setTimeout(r, 3000))]);
+    else await loaded;
+    this.notice('');
     const con = id.startsWith('con-') ? await this.sky.find(id) : undefined;
     const o = id && !con ? this.atlas.get(id) : undefined;
     if (con || id === 'cielo') {
-      this.leaveIntro();
       await this.sky.show(con);
       if (e.rig.flight) e.rig.flight.t = e.rig.flight.dur;
     } else if (o) {
-      this.leaveIntro();
       e.systems.prime(o);
       e.rig.place(o, e.rig.arrival(o, e.starDir(o)));
       this.panel.show(o);
-    } else if (id) {
-      this.leaveIntro();
+    } else {
       this.panel.show(e.rig.focus);
       this.notice(L(`No hay ningún lugar llamado «${id}». Estás en la Tierra.`, `There is no place called “${id}”. You are at Earth.`));
     }
     this.fadeGoal = 1;
+    document.body.classList.add('lista');
+  }
+  /** La escena toma el relevo de la imagen, ya dibujada debajo y con la Tierra en la misma postura. */
+  private unveil() {
+    this.veiled = false;
+    this.e.rig.idle = 0;
+    this.e.clock.release();
     document.body.classList.add('lista');
   }
   private leaveIntro() {
@@ -461,9 +480,10 @@ export class App {
     const { rig, post } = this.e;
     if (this.takeoff && !rig.flight) (this.takeoff = false), this.fly(true);
     if (this.docking && !rig.flight) (this.docking = false), this.sky.open && this.sky.landed();
+    if (this.veiled && this.e.frame > 2 && (this.sharp || ((this.rush || !this.intro) && this.e.solar.homeReady))) this.unveil();
     const f = post.fade;
     if (f !== this.fadeGoal) {
-      post.fade = this.fadeGoal > f ? Math.min(this.fadeGoal, f + dt / (this.intro ? 1.6 : 0.5)) : Math.max(this.fadeGoal, f - dt / 0.22);
+      post.fade = this.fadeGoal > f ? Math.min(this.fadeGoal, f + dt / 0.5) : Math.max(this.fadeGoal, f - dt / 0.22);
       if (post.fade === 0 && this.afterFade) this.afterFade(), (this.afterFade = null), (this.fadeGoal = 1);
     }
     this.labels.enabled = !this.intro && !(rig.flight && this.tour.active);

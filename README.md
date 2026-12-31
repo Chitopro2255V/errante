@@ -51,6 +51,8 @@ npm run dev
 
 Parámetros útiles en la dirección: `?calidad=baja`, `?calidad=media` o `?calidad=alta`. Sin parámetro, la calidad se ajusta sola al equipo.
 
+La portada se abre con una imagen de la Tierra ya calculada (`public/inicio`, una cada dos horas y para tres estaciones), en el sitio exacto que ocupará la escena, que la releva sin salto cuando está lista. Si cambia el aspecto de la Tierra o su encuadre, se regeneran con `node scripts/portada_tierra.mjs` y el servidor local en marcha; necesita Playwright.
+
 ## Cómo está hecho
 
 TypeScript, three.js y shaders propios, sin framework ni servidor: es un sitio estático.

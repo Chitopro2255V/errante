@@ -379,27 +379,30 @@ export class PlanetView {
     }
   }
   private async request(w: number) {
-    if (this.level < 0) {
+    // Todo se pide a la vez: el mapa básico llega antes y sirve mientras tanto.
+    const base = async () => {
+      if (this.level >= 0) return;
       const t = await this.tex.load(this.file(0), 'color', true);
       if (t && this.level < 0) (this.u.tMap.value = t), (this.level = 0);
-    }
+    };
+    const main = async () => {
+      if (w <= 0) return;
+      const t = await this.tex.load(this.file(w), 'color');
+      if (t && w >= this.level) (this.u.tMap.value = t), (this.level = w);
+    };
     const extra: [keyof typeof this.u, string, TexKind][] = [];
     if (this.look.style === 'earth' && w >= 2) {
       const hi = w >= 4;
       extra.push(['tClouds', `earth-clouds-${hi ? 4 : 2}k.webp`, 'gray'], ['tNight', `earth-night-${w >= 8 ? 8 : hi ? 4 : 1}k.webp`, 'gray'], ['tWater', `earth-water-${hi ? 4 : 1}k.webp`, 'gray'], ['tHeight', `earth-height-${hi ? 4 : 1}k.webp`, 'gray']);
     }
     if (this.look.normal && w >= 2) extra.push(['tNormal', `${this.look.normal}.jpg`, 'data']);
-    if (w > 0) {
-      const t = await this.tex.load(this.file(w), 'color');
-      if (t && w >= this.level) (this.u.tMap.value = t), (this.level = w);
-    }
-    await Promise.all(extra.map(async ([k, n, kind]) => {
+    await Promise.all([base(), main(), ...extra.map(async ([k, n, kind]) => {
       const t = await this.tex.load(n, kind, true);
       if (!t) return;
       (this.u[k] as { value: Texture }).value = t;
       if (k === 'tNormal') (this.u.uHasNormal.value = 1), (this.u.uRelief.value = this.look.relief ?? 1);
       if (k === 'tHeight') this.u.uRelief.value = 7;
-    }));
+    })]);
     if (!this.look.normal && this.look.style !== 'earth' && this.look.style !== 'gas' && this.look.style !== 'cloud') this.u.uRelief.value = 2.2;
   }
   preload(level: number) {

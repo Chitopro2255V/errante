@@ -31,6 +31,7 @@
     <link rel="alternate" hreflang="en" href="https://universo-errante.vercel.app/" />
     <link rel="alternate" hreflang="es" href="https://universo-errante.vercel.app/?lang=es" />
     <link rel="alternate" hreflang="x-default" href="https://universo-errante.vercel.app/" />
+    <link rel="preload" href="./node_modules/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/icono.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icono-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -41,6 +42,34 @@
   <body class="inicio">
     <main id="escena" tabindex="-1" aria-label="View of the universe">
       <canvas id="vista"></canvas>
+      <div id="previa" aria-hidden="true"><img alt="" decoding="sync" fetchpriority="high" /></div>
+      <script id="previa-guion">
+        // La Tierra se ve desde el primer momento: una imagen ya calculada, con la luz de esta hora, ocupa el sitio exacto de la escena hasta que esta puede sustituirla.
+        (function () {
+          if (location.hash.length > 1) return document.documentElement.classList.add('directo');
+          var img = document.querySelector('#previa img'), now = new Date(), T = Math.PI * 2;
+          var day = (now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 864e5 + 1, b = (T * (day - 81)) / 365;
+          // Hora solar en Greenwich, con la ecuación del tiempo; hay una imagen cada dos horas y tres estaciones.
+          var h = ((now.getTime() % 864e5) / 36e5 + (9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)) / 60 + 24) % 24;
+          var sun = -23.44 * Math.cos((T * (day + 9)) / 365), k = Math.round(h / 2);
+          img.dataset.giro = String(Math.round((k * 2 - h) * 36e5));
+          img.src = '/inicio/' + (sun < -10 ? 'sur' : sun > 10 ? 'norte' : 'medio') + '-' + (k % 12) * 2 + '.webp';
+          function fit() {
+            var W = innerWidth, H = innerHeight, wide = matchMedia('(min-width: 860px), (min-width: 560px) and (max-height: 500px)').matches;
+            var fov = 42 + Math.min(1, Math.max(0, H / W - 1)) * 18;
+            img.style.width = (H * Math.tan((21 * Math.PI) / 180)) / Math.tan((fov * Math.PI) / 360) + 'px';
+            img.style.left = wide ? '71%' : '50%';
+            img.style.top = wide ? '50%' : '71%';
+          }
+          fit();
+          addEventListener('resize', fit);
+          // Un botón pulsado antes de que llegue el programa se atiende en cuanto llega.
+          addEventListener('click', function (e) {
+            var b = !window.__app && e.target.closest && e.target.closest('.portada-botones button');
+            if (b) document.documentElement.dataset.pulsado = b.id, b.setAttribute('aria-busy', 'true');
+          });
+        })();
+      </script>
       <div id="rotulos" aria-hidden="true"></div>
     </main>
     <section id="portada">

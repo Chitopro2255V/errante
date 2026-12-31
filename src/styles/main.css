@@ -53,6 +53,7 @@ a:hover { text-decoration-color: currentColor; }
 /* Controles comunes */
 .principal, .secundario { display: inline-block; min-height: 44px; padding: 10px 20px; border-radius: 3px; font-weight: 500; font-size: 17px; line-height: 24px; }
 .principal { background: var(--acento); color: #060911; }
+.portada-botones [aria-busy='true'] { opacity: .7; cursor: progress; }
 .principal:hover { background: color-mix(in oklab, var(--acento), #fff 28%); }
 .secundario { box-shadow: inset 0 0 0 1px rgb(233 237 245 / .45); backdrop-filter: blur(6px); }
 .secundario:hover { box-shadow: inset 0 0 0 1px #fff; background: rgb(233 237 245 / .08); }
@@ -65,8 +66,14 @@ i[style*='--c'] { display: inline-block; width: 8px; height: 8px; border-radius:
 
 /* Portada */
 #portada { position: fixed; left: max(6vw, var(--borde)); bottom: max(11vh, var(--suelo)); width: min(520px, 40vw); opacity: 0; pointer-events: none; transition: opacity .5s; }
-.inicio #portada { pointer-events: auto; }
-.inicio.lista #portada { opacity: 1; transition: opacity 1.4s .7s; }
+.inicio #portada { opacity: 1; pointer-events: auto; }
+/* La Tierra de la portada, hasta que la escena está dibujada debajo */
+#previa { position: absolute; inset: 0; overflow: hidden; background: #000; pointer-events: none; transition: opacity 1.2s, visibility 0s 1.2s; }
+#previa img { position: absolute; translate: -50% -50%; aspect-ratio: 1; max-width: none; }
+.lista #previa { opacity: 0; visibility: hidden; }
+body:not(.inicio) #previa { transition-duration: .4s, 0s; transition-delay: 0s, .4s; }
+/* Con un enlace a un lugar se va directo a él, sin portada */
+.directo :is(#previa, #portada) { display: none; }
 #portada h1 { font-weight: 400; font-size: clamp(68px, 11.5vw, 178px); line-height: .92; letter-spacing: -.035em; margin-left: -.05em; }
 .portada-lema { font-size: clamp(20px, 2vw, 27px); line-height: 1.28; margin-top: 22px; max-width: 21em; text-wrap: balance; }
 .portada-texto { font: 400 17px/1.6 var(--lee); color: #bcc6da; margin-top: 14px; max-width: 33em; }

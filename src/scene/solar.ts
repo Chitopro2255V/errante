@@ -117,13 +117,20 @@ export class SolarSystem {
     return { tagline: d.tagline, body: d.body, facts: [...facts, ...live], note: d.note, related };
   }
 
-  preload() {
-    return this.byId.get('tierra')!.view.preload(this.ctx.q.maxTex >= 4 ? 4 : 2);
+  /** Carga la superficie de un mundo antes de enseñarlo. */
+  async preload(id = 'tierra') {
+    const v = this.byId.get(id)?.view;
+    await v?.preload(Math.min(this.ctx.q.maxTex >= 4 ? 4 : 2, v.look.max));
+  }
+  /** La Tierra ya tiene al menos su mapa básico. */
+  get homeReady() {
+    return this.byId.get('tierra')!.view.ready >= 0;
   }
 
   /** Actualiza posiciones y orientaciones. Se llama antes que la cámara. */
   tick() {
-    const { t, spinT } = this.ctx.clock;
+    const { t } = this.ctx.clock;
+    const spinT = this.ctx.clock.spinT + this.ctx.clock.lag;
     const d2k = toD2000(t);
     const spin2k = toD2000(spinT);
     let gal = false;

@@ -7,6 +7,10 @@ export class Clock {
   paused = false;
   /** Tiempo usado para la rotación propia: limitado para que los planetas no parpadeen a velocidades altas. */
   spinT = this.t;
+  /** Diferencia de giro (ms) con la que se abre la portada, para casar con su imagen; `release` la deshace poco a poco. */
+  lag = 0;
+  private lag0 = 0;
+  private lagT = 1;
   /** Segundos reales transcurridos, para animaciones de shader. */
   real = 0;
   static readonly SPIN_CAP = 5400;
@@ -15,13 +19,22 @@ export class Clock {
 
   tick(dt: number) {
     this.real += dt;
+    if (this.lagT < 1) {
+      const x = (this.lagT = Math.min(1, this.lagT + dt / 7));
+      this.lag = this.lag0 * (1 - x * x * x * (x * (x * 6 - 15) + 10));
+    }
     if (this.paused) return;
     const step = this.rate * dt * 1000;
     this.t = Math.min(Clock.MAX, Math.max(Clock.MIN, this.t + step));
     if (Math.abs(this.rate) <= Clock.SPIN_CAP) this.spinT = this.t;
     else this.spinT += Math.sign(this.rate) * Clock.SPIN_CAP * dt * 1000;
   }
+  release() {
+    this.lag0 = this.lag;
+    this.lagT = 0;
+  }
   set(t: number) {
+    this.lag = this.lag0 = 0;
     this.t = this.spinT = Math.min(Clock.MAX, Math.max(Clock.MIN, t));
   }
   now() {
