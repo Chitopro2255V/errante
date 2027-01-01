@@ -1,12 +1,19 @@
 # Errante
 
-https://universo-errante.vercel.app
+**Ábrelo aquí: [universo-errante.vercel.app](https://universo-errante.vercel.app)**
 
-*A navigable atlas of the known universe, in English and Spanish.*
+[![Errante, con la Tierra vista desde el espacio](public/portada.jpg)](https://universo-errante.vercel.app)
 
-Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes de la superficie de la Tierra al fondo cósmico de microondas, y cada objeto que se pulsa muestra su ficha.
+Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes de la superficie de la Tierra al fondo cósmico de microondas, y cada objeto que se pulsa muestra su ficha. Funciona en el ordenador y en el teléfono, sin instalar nada.
 
-![Errante](public/portada.jpg)
+*In English: a navigable atlas of the known universe, from the surface of Earth to the cosmic microwave background, with real data. It runs in the browser, on desktop and phone: [open it](https://universo-errante.vercel.app).*
+
+| | |
+| --- | --- |
+| [![Saturno y sus anillos](docs/saturno.jpg)](https://universo-errante.vercel.app/?lang=es#saturno) | [![La constelación de Orión, con su dibujo](docs/orion.jpg)](https://universo-errante.vercel.app/?lang=es#con-ori) |
+| [Saturno](https://universo-errante.vercel.app/?lang=es#saturno) | [Orión](https://universo-errante.vercel.app/?lang=es#con-ori) |
+| [![El agujero negro Sagitario A*](docs/agujero.jpg)](https://universo-errante.vercel.app/?lang=es#sgr-a) | [![La galaxia de Andrómeda](docs/andromeda.jpg)](https://universo-errante.vercel.app/?lang=es#andromeda) |
+| [Sagitario A\*](https://universo-errante.vercel.app/?lang=es#sgr-a) | [Andrómeda](https://universo-errante.vercel.app/?lang=es#andromeda) |
 
 ## Qué contiene
 
@@ -19,7 +26,7 @@ Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes d
 - **Galaxias**: la Vía Láctea y 10,182 más, colocadas según su distancia medida. Se puede entrar en ellas; Andrómeda tiene además sus propias estrellas, cúmulos y nebulosas.
 - **Gran escala**: Laniakea, la red cósmica y el borde del universo observable.
 
-La interfaz incluye buscador, control del tiempo, regla de escalas, recorrido guiado de 16 paradas y enlaces directos, como `/#saturno` o `/#con-ori`.
+La interfaz incluye buscador, control del tiempo, regla de escalas, recorrido guiado de 16 paradas y enlaces directos a cada objeto, como [`/#saturno`](https://universo-errante.vercel.app/#saturno) o [`/#con-ori`](https://universo-errante.vercel.app/#con-ori).
 
 ## Idiomas
 
@@ -46,8 +53,11 @@ npm run dev
 | Orden | Qué hace |
 | --- | --- |
 | `npm run dev` | Servidor local en http://127.0.0.1:5173 |
-| `npm test` | Pruebas de efemérides, cámara, constelaciones, idiomas y coherencia de los datos |
+| `npm test` | Pruebas de efemérides, cámara, portada, constelaciones, idiomas y coherencia de los datos |
 | `npm run build` | Comprueba tipos y genera `dist/` |
+| `npm run preview` | Sirve `dist/` en local, tal como se publica |
+
+La web está en Vercel: cada cambio que se sube a la rama principal del repositorio se publica solo.
 
 Parámetros útiles en la dirección: `?calidad=baja`, `?calidad=media` o `?calidad=alta`. Sin parámetro, la calidad se ajusta sola al equipo.
 
@@ -67,8 +77,10 @@ src/core     cámara, vuelo, reloj, efemérides, post-proceso
 src/scene    lo que se dibuja: planetas, estrellas, galaxias, agujeros negros…
 src/data     textos y datos de las fichas
 src/ui       ficha, buscador, regla, tiempo, recorrido, cartas de constelaciones
-scripts      conversión de catálogos y mapas originales (Python)
+scripts      conversión de catálogos y mapas originales (Python) e imágenes de la portada
 public       mapas y catálogos ya convertidos
+tests        pruebas
+docs         capturas de este documento
 ```
 
 ## Créditos
