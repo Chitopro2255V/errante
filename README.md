@@ -4,16 +4,15 @@
 
 [![Errante, con la Tierra vista desde el espacio](public/portada.jpg)](https://universo-errante.vercel.app)
 
-Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes de la superficie de la Tierra al fondo cósmico de microondas, y cada objeto que se pulsa muestra su ficha. Funciona en el ordenador y en el teléfono, sin instalar nada.
+Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes de la superficie de la Tierra al fondo cósmico de microondas, y cada objeto que se pulsa muestra su ficha. Funciona en la computadora y en el teléfono, sin instalar nada.
 
 *In English: a navigable atlas of the known universe, from the surface of Earth to the cosmic microwave background, with real data. It runs in the browser, on desktop and phone: [open it](https://universo-errante.vercel.app).*
 
-| | |
+| [Saturno](https://universo-errante.vercel.app/?lang=es#saturno) | [Orión](https://universo-errante.vercel.app/?lang=es#con-ori) |
 | --- | --- |
 | [![Saturno y sus anillos](docs/saturno.jpg)](https://universo-errante.vercel.app/?lang=es#saturno) | [![La constelación de Orión, con su dibujo](docs/orion.jpg)](https://universo-errante.vercel.app/?lang=es#con-ori) |
-| [Saturno](https://universo-errante.vercel.app/?lang=es#saturno) | [Orión](https://universo-errante.vercel.app/?lang=es#con-ori) |
-| [![El agujero negro Sagitario A*](docs/agujero.jpg)](https://universo-errante.vercel.app/?lang=es#sgr-a) | [![La galaxia de Andrómeda](docs/andromeda.jpg)](https://universo-errante.vercel.app/?lang=es#andromeda) |
 | [Sagitario A\*](https://universo-errante.vercel.app/?lang=es#sgr-a) | [Andrómeda](https://universo-errante.vercel.app/?lang=es#andromeda) |
+| [![El agujero negro Sagitario A*](docs/agujero.jpg)](https://universo-errante.vercel.app/?lang=es#sgr-a) | [![La galaxia de Andrómeda](docs/andromeda.jpg)](https://universo-errante.vercel.app/?lang=es#andromeda) |
 
 ## Qué contiene
 
