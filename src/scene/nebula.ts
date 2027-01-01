@@ -1,5 +1,6 @@
 import { L } from '../core/lang';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Points, Scene, ShaderMaterial, Vector2, Vector3, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Points, Scene, ShaderMaterial, Vector2, Vector3, Vector4, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
+import { sphereRect } from '../core/clip';
 import { basisFor, radec } from '../core/frames';
 import { BLACKBODY, ORDER9 } from '../core/glsl';
 import { FullPass } from '../core/post';
@@ -9,7 +10,7 @@ import { GLOBULARS } from '../data/andromeda';
 import { DEEP_NOTE, NEBULAE, NEB_TYPE, type NebulaData } from '../data/deep';
 import type { Ctx } from './context';
 import { basisM } from './cosmos';
-import { noise3D } from './noise3d';
+import { noise } from './noise3d';
 
 const FRAG = /* glsl */ `
 precision highp sampler3D;
@@ -72,8 +73,8 @@ vec4 field(vec3 p){
   return vec4(e*uDens,k*uDens);
 }
 void main(){
-  vec3 rd=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)), ro=uCam; float B=dot(ro,rd), D=B*B-dot(ro,ro)+1.; if(D<0.) discard;
-  D=sqrt(D); float t0=max(-B-D,0.), t1=-B+D; if(t1<=0.) discard;
+  vec3 rd=normalize(uRot*vec3((vUv*2.-1.+uShift)*uTan,-1.)), ro=uCam; float B=dot(ro,rd), D=B*B-dot(ro,ro)+1.; gl_FragColor=vec4(0.); if(D<0.) return;
+  D=sqrt(D); float t0=max(-B-D,0.), t1=-B+D; if(t1<=0.) return;
   vec3 L=vec3(0.), T=vec3(1.); float dt=(t1-t0)/float(STEPS), t=t0+dt*(uIn>.4?order9(gl_FragCoord.xy):ign(gl_FragCoord.xy));
   for(int i=0;i<STEPS;i++){ vec3 p=ro+rd*t; vec4 f=field(p); vec3 a=exp(-f.w*dt*vec3(2.6,3.4,4.4)); L+=T*f.rgb*dt*(.5+.5*a); T*=a; t+=dt; if(T.g<.01) break; }
   float m=max(L.r,max(L.g,L.b))*uGain; L*=uGain; if(uIn>.01) L*=mix(1.,clamp(pow(dot(L,vec3(.4,.4,.2))/.42,1.1),.05,1.7)*.62,uIn); L=pow(L,vec3(1.18)); L/=1.+m*.62; gl_FragColor=vec4(L,1.-dot(T,vec3(.3333)))*uAlpha;
@@ -84,7 +85,9 @@ interface Neb { d: NebulaData; obj: Obj; R: number; basis: Matrix3; px: number; 
 export class Nebulae {
   readonly list: Neb[] = [];
   readonly scene = new Scene();
-  private pass: FullPass;
+  readonly pass: FullPass;
+  /** A una nebulosa bien visible le falta algo para dibujarse. */
+  missing = false;
   private active: Neb[] = [];
   constructor(private ctx: Ctx) {
     this.pass = new FullPass(FRAG, {
@@ -177,17 +180,24 @@ export class Nebulae {
     this.active.length = Math.min(this.active.length, 3);
     this.active.reverse();
   }
-  render(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (grains: Scene | null, inside: number) => void) {
-    const { rig, renderer, dpr } = this.ctx;
+  render(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (grains: Scene | null, inside: number, rect: Vector4) => void) {
+    const { rig, renderer, dpr, warm } = this.ctx;
+    const ready = noise.texture && warm.ready(this.pass);
     for (const n of this.active) {
       rig.relObj(n.obj, v1);
       const a = logSmooth(5 * dpr, 26 * dpr, n.px) * (0.16 + 0.84 * logSmooth(0.06, 0.9, v1.length() / n.R));
       if (a < 0.004) continue;
+      const rect = sphereRect(v1, n.R, cam, box);
+      if (!rect) continue;
+      if (!ready) {
+        if (n.px > 60 * dpr) (this.missing = true), warm.need(noise), warm.need(this.pass);
+        continue;
+      }
       const { d } = n;
       const inside = 1 - logSmooth(0.55, 1.15, v1.length() / n.R);
       const u = this.pass.mat.uniforms;
       const inv = M.copy(n.basis).transpose();
-      u.tN.value = noise3D(renderer);
+      u.tN.value = noise.texture;
       u.uCam.value.copy(v1).multiplyScalar(-1 / n.R);
       if (n.u) {
         n.u.uCam.value.copy(u.uCam.value);
@@ -201,11 +211,12 @@ export class Nebulae {
       u.uTan.value.set(t * cam.aspect, t);
       u.uC0.value.set(...d.c0); u.uC1.value.set(...d.c1); u.uC2.value.set(...d.c2);
       u.uSeed.value = (hash(d.id) % 97) * 0.113; u.uDens.value = d.dens ?? 1; u.uDust.value = d.dust ?? 0; u.uGain.value = d.gain ?? 1; u.uAlpha.value = a; u.uMode.value = d.mode; u.uIn.value = inside;
-      this.pass.render(renderer, target);
-      compose(n.stars?.visible ? this.scene : null, inside);
+      this.pass.render(renderer, target, rect);
+      compose(n.stars?.visible ? this.scene : null, inside, rect);
       if (n.stars) n.stars.visible = false;
     }
   }
 }
 const v1 = new Vector3();
 const M = new Matrix3();
+const box = new Vector4();

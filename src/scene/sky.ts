@@ -1,6 +1,6 @@
 import { L, LANG, LOCALE, cap } from '../core/lang';
 import { AdditiveBlending, BufferAttribute, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, BufferGeometry, Mesh, Scene, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
-import { dataUrl } from '../core/data';
+import { catalog } from '../core/data';
 import { CEL_NORTH } from '../core/frames';
 import type { Info, Obj } from '../core/types';
 import { PC, clamp, dist, logSmooth, num, smooth } from '../core/units';
@@ -153,7 +153,7 @@ export class Sky {
     let p = this.pending.get(c.id);
     if (!p) {
       p = (async () => {
-        const [raw] = await Promise.all([fetch(dataUrl(c.id === 'moderna' ? 'constellations.json' : `cielos/${c.id}.json`)).then((r) => r.json() as Promise<Raw[]>), this.systems.ready]);
+        const [raw] = await Promise.all([catalog(c.id === 'moderna' ? 'constellations.json' : `cielos/${c.id}.json`).then((r) => r.json() as Promise<Raw[]>), this.systems.ready]);
         const set = raw.map((r) => this.make(r, c));
         this.sets.set(c.id, set);
         return set;

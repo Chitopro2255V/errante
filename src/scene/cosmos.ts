@@ -1,19 +1,24 @@
 import { L, cap } from '../core/lang';
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix3, Mesh, PerspectiveCamera, Points, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget, type Texture } from 'three';
-import { dataUrl } from '../core/data';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix3, Mesh, PerspectiveCamera, Points, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Vector3, Vector4, WebGLRenderTarget, type Texture } from 'three';
+import { sphereRect } from '../core/clip';
+import { catalog } from '../core/data';
 import { CEL_NORTH, GAL_CENTER, GAL_NORTH, GAL_ROT, basisFor, radec } from '../core/frames';
 import { FullPass } from '../core/post';
 import type { Fact, Info, Obj } from '../core/types';
 import { KPC, MPC, PC, clamp, dist, hash, lightTime, logSmooth, num, rng, smooth } from '../core/units';
 import { GALAXIES, MILKY_WAY, STRUCTURES, TYPE_BODY, hubbleName, type GalaxyData } from '../data/galaxies';
 import type { Ctx } from './context';
-import { GalaxyView, galaxyMap, look, lookFromType, type GalaxyLook } from './galaxy';
+import { GalaxyView, galaxyMap, look, lookFromType, mapPass, volPass, type GalaxyLook } from './galaxy';
+import { noise } from './noise3d';
 import { BLACK } from './planet';
 
 const v1 = new Vector3();
 const v2 = new Vector3();
 const v3 = new Vector3();
 const O = new Vector3();
+/** Lado de cada dibujo del atlas. */
+const CELL = 256;
+const box = new Vector4();
 
 /** El catálogo trae el nombre español de estas galaxias; las demás ya vienen en inglés. */
 const GALAXY_NAMES = new Map([
@@ -78,6 +83,7 @@ export class Cosmos {
   private quads?: Mesh;
   private fade?: InstancedBufferAttribute;
   private qu = { uCam: { value: new Vector3() }, uPx: { value: 1 }, uMin: { value: 1 }, uI: { value: 1 }, uAtlas: { value: BLACK as Texture }, uE: { value: 0 } };
+  private webAsked = false;
   private webs: { pts: Points; u: Record<string, { value: number | Vector3 }> }[] = [];
   private cmb: { m: Mesh; u: { uA: { value: number }; uRim: { value: number }; tMap: { value: Texture } } }[] = [];
   private active: Gal[] = [];
@@ -112,6 +118,7 @@ export class Cosmos {
       }),
     };
     this.buildCmb();
+    volPass.mat.defines.STEPS = ctx.q.steps;
   }
 
   private add(d: GalaxyData, sys: Vector3, R: number, basis: Matrix3, k: GalaxyLook, idx: number, hub: string, extra: Fact[] = []): Gal {
@@ -139,7 +146,7 @@ export class Cosmos {
   }
 
   async load() {
-    const [buf, meta, con] = await Promise.all([fetch(dataUrl('galaxies.bin')).then((r) => r.arrayBuffer()), fetch(dataUrl('galaxies_meta.txt')).then((r) => r.text()), fetch(dataUrl('constellations.json')).then((r) => r.json())]);
+    const [buf, meta, con] = await Promise.all([catalog('galaxies.bin').then((r) => r.arrayBuffer()), catalog('galaxies_meta.txt').then((r) => r.text()), catalog('constellations.json').then((r) => r.json())]);
     for (const c of con as { id: string; n: string; l: string }[]) this.constellations.set(c.id, L(c.n, c.l));
     this.meta = meta.split('\n').map((l) => l.split('|'));
     const n = (this.n = this.meta.length);
@@ -166,7 +173,6 @@ export class Cosmos {
       }
     }
     this.buildQuads();
-    void this.loadWeb();
   }
   private position(i: number) {
     return new Vector3(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]).multiplyScalar(MPC);
@@ -224,28 +230,57 @@ export class Cosmos {
     return i >= 0 ? this.byIndex(i) : undefined;
   }
 
+  // ————— Trabajo de la gráfica repartido entre cuadros —————
+  private atlasK = 0;
+  private atlas = new WebGLRenderTarget(CELL * 4, CELL * 4, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  /** Revela un mapa de galaxia como dibujo pequeño. */
+  private stamp = new FullPass(`uniform sampler2D tM; varying vec2 vUv; void main(){ vec4 m=vec4(0.); for(int i=0;i<4;i++) m+=texture2D(tM,vUv+(vec2(i%2,i/2)-.5)/512.)*.25;
+      vec3 c=vec3(1.,.78,.55)*m.r*1.1+vec3(.55,.72,1.)*m.g*1.7+vec3(1.,.30,.42)*m.b*.9; c*=exp(-m.a*vec3(.75,1.,1.35)*.95); gl_FragColor=vec4(c,1.); }`, { tM: { value: null } });
+  /** Galaxias a la vista, o a la que se viaja, cuyo modelo aún no está. */
+  private want = new Set<Gal>();
+  /** Cambia cuando aparece un modelo nuevo. */
+  models = 0;
+  /** A una galaxia bien visible le falta su modelo. */
+  missing = false;
+  /** ¿Queda algo por dibujar por adelantado? */
+  get growing() {
+    return this.atlasK < 16 || this.want.size > 0;
+  }
+  get passes() {
+    return [mapPass, this.stamp, volPass];
+  }
+  /** Un paso: el modelo que ya hace falta, el atlas de las galaxias lejanas y los demás modelos, el más cercano antes. Devuelve si había algo que hacer. */
+  grow(): boolean {
+    const { renderer: r, warm, q } = this.ctx;
+    if (!warm.ready(mapPass) || !warm.ready(this.stamp)) return false;
+    if (this.atlasK < 16 && !(this.missing && this.want.size)) {
+      // Atlas 4 × 4: nueve tipos y siete variantes de espirales.
+      const k = this.atlasK++;
+      const map = galaxyMap(r, { ...lookFromType(k < 9 ? k : [2, 3, 4, 7, 8, 3, 4][k - 9], 40 + k * 3), spin: 1 }, 512);
+      this.stamp.mat.uniforms.tM.value = map.texture;
+      this.atlas.viewport.set((k % 4) * CELL, Math.floor(k / 4) * CELL, CELL, CELL);
+      this.stamp.render(r, this.atlas);
+      map.dispose();
+      if (k === 15) this.qu.uAtlas.value = this.atlas.texture;
+      return true;
+    }
+    if (!noise.texture || !warm.ready(volPass)) return false;
+    let g: Gal | undefined;
+    for (const w of this.want) if (!g || w.px > g.px) g = w;
+    if (!g) return false;
+    if (!g.view) {
+      const big = g.featured || g.obj === this.ctx.rig.focus;
+      g.view = new GalaxyView(g.look, q.tier === 'alta' ? (big ? 1536 : 1024) : q.tier === 'media' ? 1024 : 768, Math.round(230000 * q.points));
+      warm.watch(g.view.scene, 1);
+    }
+    g.view.used = this.ctx.tex.frame;
+    g.view.grow(r);
+    if (g.view.ready) this.want.delete(g), this.models++;
+    return true;
+  }
+
   // ————— Impostores: todas las galaxias del catálogo como cuadros orientados —————
   private buildQuads() {
-    const { renderer } = this.ctx;
-    // Atlas 4×4: nueve tipos y siete variantes de espirales.
-    const cell = 256;
-    const atlas = new WebGLRenderTarget(cell * 4, cell * 4, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
-    const pass = new FullPass(`uniform sampler2D tM; varying vec2 vUv; void main(){ vec4 m=vec4(0.); for(int i=0;i<4;i++) m+=texture2D(tM,vUv+(vec2(i%2,i/2)-.5)/512.)*.25;
-      vec3 c=vec3(1.,.78,.55)*m.r*1.1+vec3(.55,.72,1.)*m.g*1.7+vec3(1.,.30,.42)*m.b*.9; c*=exp(-m.a*vec3(.75,1.,1.35)*.95); gl_FragColor=vec4(c,1.); }`, { tM: { value: null } });
-    const prev = renderer.getRenderTarget();
-    for (let k = 0; k < 16; k++) {
-      const t = k < 9 ? k : [2, 3, 4, 7, 8, 3, 4][k - 9];
-      const l = { ...lookFromType(t, 40 + k * 3), spin: 1 };
-      const map = galaxyMap(renderer, l, 512);
-      pass.mat.uniforms.tM.value = map.texture;
-      atlas.viewport.set((k % 4) * cell, Math.floor(k / 4) * cell, cell, cell);
-      pass.render(renderer, atlas);
-      map.dispose();
-    }
-    atlas.viewport.set(0, 0, cell * 4, cell * 4);
-    renderer.setRenderTarget(prev);
-    this.qu.uAtlas.value = atlas.texture;
-
     const extra = [...this.gals.values()].filter((g) => g.idx < 0);
     const n = this.n + extra.length;
     const P = new Float32Array(n * 3);
@@ -326,8 +361,11 @@ export class Cosmos {
   }
 
   // ————— Red cósmica simulada —————
-  private async loadWeb() {
-    const buf = await (await fetch(dataUrl('web.bin'))).arrayBuffer();
+  /** Red cósmica: solo se ve desde muy lejos, así que se pide al final o al acercarse a esa escala. */
+  async loadWeb() {
+    if (this.webAsked) return;
+    this.webAsked = true;
+    const buf = await (await catalog('web.bin')).arrayBuffer();
     const n = buf.byteLength / 7;
     const p16 = new Uint16Array(buf, 0, n * 3);
     const den = new Uint8Array(buf, n * 6, n);
@@ -441,11 +479,12 @@ export class Cosmos {
     this.qu.uI.value = opt.deepsky ? 0.1 + 0.9 * out : out;
     this.qu.uI.value *= 1 - logSmooth(700 * MPC, 2600 * MPC, w);
     this.presence = this.qu.uI.value;
-    if (this.quads) this.quads.visible = this.qu.uI.value > 0.01;
+    if (this.quads) this.quads.visible = this.atlasK === 16 && this.qu.uI.value > 0.01;
 
     const wm = w / MPC;
     const A = [logSmooth(18, 120, wm) * (1 - logSmooth(420, 1300, wm)), logSmooth(200, 760, wm) * (1 - logSmooth(2600, 7000, wm)), logSmooth(1700, 5200, wm)];
     const fwd = v3.set(0, 0, -1).applyQuaternion(rig.cam.quaternion);
+    if (wm > 4) void this.loadWeb();
     this.webs.forEach(({ pts, u }, i) => {
       u.uA.value = A[i];
       pts.visible = A[i] > 0.004;
@@ -473,11 +512,6 @@ export class Cosmos {
       rig.rel(g.obj.sys, null, v2);
       const d = v2.length();
       g.px = d < g.R ? 1e5 : (g.R / d) * px;
-      if (this.fade && g.idx !== -1) {
-        const i = g.idx < 0 ? -2 - g.idx : g.idx;
-        const fade = 1 - logSmooth(16 * dpr, 44 * dpr, g.px);
-        if (Math.abs(this.fade.array[i] - fade) > 0.002) (this.fade.array[i] = fade), (this.fade.needsUpdate = true);
-      }
       if (g.px > 14 * dpr && (g.featured || g.obj === f || g.obj === from || f.parent === g.obj.id)) this.active.push(g);
       if (d < g.R * 1.3) {
         // Posición de la cámara dentro del disco.
@@ -495,11 +529,21 @@ export class Cosmos {
     this.active.sort((a, b) => b.px - a.px);
     this.active.length = Math.min(this.active.length, this.ctx.q.tier === 'alta' ? 4 : 2);
     this.active.reverse();
+    // El modelo del destino se prepara al salir, y no al llegar.
+    for (const g of this.gals.values()) if (!g.view?.ready && (g.obj === f || (g.featured && v2.copy(f.sys).sub(g.obj.sys).length() < g.R))) this.want.add(g);
+    for (const g of this.gals.values()) {
+      if (g.view?.ready) g.view.k = Math.min(1, g.view.k + this.ctx.dt / 0.35);
+      if (!this.fade || g.idx === -1) continue;
+      // El dibujo pequeño cede el sitio al modelo solo cuando este existe.
+      const i = g.idx < 0 ? -2 - g.idx : g.idx;
+      const fade = 1 - logSmooth(16 * dpr, 44 * dpr, g.px) * (this.active.includes(g) ? g.view?.k ?? 0 : 0);
+      if (Math.abs(this.fade.array[i] - fade) > 0.002) (this.fade.array[i] = fade), (this.fade.needsUpdate = true);
+    }
   }
 
   /** Volúmenes de galaxias, de atrás hacia delante; `compose` mezcla cada uno antes del siguiente. */
-  renderVolumes(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (g: Gal, inside: number) => void) {
-    const { rig, q, renderer, dpr } = this.ctx;
+  renderVolumes(target: WebGLRenderTarget, cam: PerspectiveCamera, compose: (g: Gal, inside: number, rect: Vector4) => void) {
+    const { rig, renderer, dpr } = this.ctx;
     let outside = 1;
     for (const g of this.gals.values()) if (g.px > 100 * dpr) outside = Math.min(outside, logSmooth(0.35, 1.7, rig.rel(g.obj.sys, null, v2).length() / g.R));
     for (const g of this.active) {
@@ -507,18 +551,23 @@ export class Cosmos {
       let a = logSmooth(16 * dpr, 44 * dpr, g.px);
       if (g === this.mw) a *= logSmooth(260 * PC, 1500 * PC, rig.abs(v1).length());
       if (a < 0.004) continue;
-      if (!g.view) {
-        const big = g.featured || g.obj === rig.focus;
-        g.view = new GalaxyView(renderer, g.look, q.tier === 'alta' ? (big ? 1536 : 1024) : q.tier === 'media' ? 1024 : 768, q.steps, Math.round(230000 * q.points));
+      // El disco y su viento caben en 1.16 radios; los granos sueltos, en algo más.
+      const rect = sphereRect(v2, g.R * 1.2, cam, box);
+      if (!rect) continue;
+      if (!g.view?.ready) {
+        this.want.add(g);
+        if (g.px > 60 * dpr) (this.missing = true), [noise, ...this.passes].forEach((p) => this.ctx.warm.need(p));
+        continue;
       }
+      a *= g.view.k;
       g.view.used = this.ctx.tex.frame;
       const d = v2.length() / g.R;
       // Con los ojos de alguien que está dentro, una galaxia es un velo tenue; desde fuera se muestra con exposición larga.
       const expo = (0.42 + 0.58 * outside) * (0.5 + 0.5 * logSmooth(0.3, 1.6, d)) * (0.22 + 0.78 * logSmooth(0.004, 0.12, d));
       const grain = logSmooth(0.05, 0.3, d) * logSmooth(60 * dpr, 320 * dpr, g.px) * 0.5;
       const inside = 1 - logSmooth(0.5, 1.15, d);
-      g.view.render(renderer, target, cam, v2, g.basis, g.R, a, dpr, grain, expo, inside);
-      compose(g, inside);
+      g.view.render(renderer, target, cam, v2, g.basis, g.R, a, dpr, grain, expo, inside, rect);
+      compose(g, inside, rect);
     }
     this.trim();
   }
@@ -534,6 +583,7 @@ export class Cosmos {
       if (g.view!.used >= this.ctx.tex.frame - 60) break;
       g.view!.dispose();
       g.view = undefined;
+      this.want.delete(g);
     }
   }
 

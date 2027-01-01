@@ -1,9 +1,10 @@
 import { L } from '../core/lang';
-import { AdditiveBlending, DoubleSide, Mesh, PerspectiveCamera, Quaternion, RingGeometry, Scene, ShaderMaterial, Vector3 } from 'three';
-import { dataUrl } from '../core/data';
+import { AdditiveBlending, DoubleSide, Mesh, PerspectiveCamera, Quaternion, RingGeometry, Scene, ShaderMaterial, Vector3, type WebGLRenderTarget } from 'three';
+import { catalog } from '../core/data';
 import { KeplerOrbit, toD2000 } from '../core/ephem';
 import { basisFor, bodyQuat, radec } from '../core/frames';
 import { LOGDEPTH_FRAG, LOGDEPTH_VERT } from '../core/glsl';
+import { draw } from '../core/post';
 import type { Fact, Obj } from '../core/types';
 import { AU, LY, PC, R_EARTH, R_JUP, R_SUN, RS_SUN, clamp, dist, hash, lightTime, logSmooth, num, rng, smooth } from '../core/units';
 import { GENITIVE, GREEK, STARS, starKind, type CompanionData, type StarData } from '../data/stars';
@@ -57,7 +58,7 @@ export class StarSystems {
     this.ready = new Promise((r) => (this.done = r));
   }
   async load() {
-    const [meta, exo] = await Promise.all([fetch(dataUrl('stars_meta.txt')).then((r) => r.text()), fetch(dataUrl('exoplanets.json')).then((r) => r.json())]);
+    const [meta, exo] = await Promise.all([catalog('stars_meta.txt').then((r) => r.text()), catalog('exoplanets.json').then((r) => r.json())]);
     this.meta = meta.split('\n');
     this.exo = exo;
     this.meta.forEach((l, i) => {
@@ -377,7 +378,7 @@ export class StarSystems {
   }
 
   /** Dibuja solo las estrellas del sistema con otra cámara de 90°, para el fondo de un agujero negro. */
-  renderFor(cam: PerspectiveCamera) {
+  renderFor(cam: PerspectiveCamera, target: WebGLRenderTarget) {
     if (!this.active.length) return;
     const { w, h, px, renderer } = this.ctx;
     const off: Mesh[] = [];
@@ -389,7 +390,7 @@ export class StarSystems {
       for (const p of s.planets) if (p.line?.mesh.visible) off.push(p.line.mesh);
     }
     for (const m of off) m.visible = false;
-    renderer.render(this.scene, cam);
+    draw(renderer, this.scene, cam, target);
     for (const m of off) m.visible = true;
     for (const s of this.active) for (const b of s.stars) b.view?.g.uRes.value.set(w, h);
   }

@@ -1,6 +1,6 @@
 import { L } from '../core/lang';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, Group, LineSegments, Mesh, Quaternion, Scene, ShaderMaterial, Vector3 } from 'three';
-import { dataUrl } from '../core/data';
+import { catalog } from '../core/data';
 import { basisFor, radec } from '../core/frames';
 import { LOGDEPTH_FRAG, LOGDEPTH_VERT, NOISE } from '../core/glsl';
 import type { Fact, Obj } from '../core/types';
@@ -94,7 +94,7 @@ export class Pulsars {
     for (const d of PULSARS) this.featured.push(this.make(d.id, d.name, radec(d.at[0], d.at[1]).multiplyScalar(d.at[2] * PC), d.P, d.tagline, d.body, d.prio, d.alias, d.related, d.magnetar));
   }
   async load() {
-    const [b, m] = await Promise.all([fetch(dataUrl('pulsars.bin')).then((r) => r.arrayBuffer()), fetch(dataUrl('pulsars_meta.txt')).then((r) => r.text())]);
+    const [b, m] = await Promise.all([catalog('pulsars.bin').then((r) => r.arrayBuffer()), catalog('pulsars_meta.txt').then((r) => r.text())]);
     this.pos = new Float32Array(b);
     this.names = m.trim().split('\n').map((l) => [l.split('|')[0], +l.split('|')[1]]);
   }

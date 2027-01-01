@@ -1,8 +1,8 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, HalfFloatType, LinearFilter, Matrix3, Matrix4, Points, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type Data3DTexture, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, HalfFloatType, LinearFilter, Matrix3, Matrix4, Points, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import { ORDER9, NOISE } from '../core/glsl';
 import { FullPass } from '../core/post';
 import { clamp, gauss, rng } from '../core/units';
-import { noise3D } from './noise3d';
+import { noise } from './noise3d';
 
 /** Parámetros morfológicos de una galaxia. Longitudes en radios de la propia galaxia. */
 export interface GalaxyLook {
@@ -167,8 +167,8 @@ void main(){
   // Volumen envolvente: elipsoide.
   vec3 ax=uKind==1?vec3(1.1,1.1*uQ,1.1):vec3(1.16,uOut>0.?.75:max(uHz*9.,uBulgeR*3.4),1.16);
   vec3 o=ro/ax, d=rd/ax; float A=dot(d,d), B=dot(o,d), C=dot(o,o)-1., D=B*B-A*C;
-  if(D<0.) discard;
-  D=sqrt(D); float t0=max((-B-D)/A,0.), t1=(-B+D)/A; if(t1<=t0) discard;
+  gl_FragColor=vec4(0.); if(D<0.) return;
+  D=sqrt(D); float t0=max((-B-D)/A,0.), t1=(-B+D)/A; if(t1<=t0) return;
   float j=uDet>.4?order9(gl_FragCoord.xy):ign(gl_FragCoord.xy);
   // Muestreo equiangular: los pasos se aprietan donde el rayo cruza el disco, que es finísimo, y así el polvo sale nítido.
   float tp=uKind==1?-dot(ro,rd):abs(rd.y)>1e-4?-ro.y/rd.y:t1, w=uKind==1?uBulgeR*1.6:clamp(uHz*3.2/max(abs(rd.y),1e-4),.02,1.5);
@@ -236,30 +236,39 @@ const MW = [
   [5, 54, 18, 4.46, -1, 19.5, 0.14], [0, 104, 23, 4.91, 14.1, 12.1, 0.23], [2, 97, 24, 6.04, 17.1, 1, 0.27], [-8, 34, 9, 8.26, 11.4, 11.4, 0.31], [-23, 115, 40, 8.87, 10.3, 8.7, 0.35], [-16, 71, 18, 12.24, 3, 9.4, 0.65], [15, 18, 15, 3.52, -4.2, -4.2, 0.18],
 ];
 
-let mapPass: FullPass | null = null;
-/** Genera el mapa de cara de una galaxia en la GPU. */
-export function galaxyMap(r: WebGLRenderer, k: GalaxyLook, size: number): WebGLRenderTarget {
-  mapPass ??= new FullPass(MAP_FRAG, {
+/** Mapa de cara de una galaxia. */
+export const mapPass = new FullPass(MAP_FRAG, {
     uSeed: { value: 0 }, uArms: { value: 2 }, uPitch: { value: 15 }, uFloc: { value: 0 }, uBar: { value: 0 }, uBarA: { value: 0 }, uRd: { value: 0.3 }, uYoung: { value: 1 }, uHii: { value: 1 }, uDust: { value: 1 }, uRing: { value: 0 }, uSpin: { value: 1 }, uKind: { value: 0 },
     uMwA: { value: MW.map((a) => new Vector4(a[0], a[1], a[2], a[3])) }, uMwB: { value: MW.map((a) => new Vector3(a[4], a[5], a[6])) },
   });
+/** Puntos de mapa que se calculan en cada cuadro. */
+const BUDGET = 2 ** 18;
+
+const mapTarget = (size: number) => new WebGLRenderTarget(size, size, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+/** Dibuja en la GPU la franja [y0, y1] del mapa de una galaxia. */
+function paintMap(r: WebGLRenderer, k: GalaxyLook, rt: WebGLRenderTarget, y0 = 0, y1 = 1) {
   const u = mapPass.mat.uniforms;
   u.uSeed.value = k.seed; u.uArms.value = k.arms; u.uPitch.value = k.pitch; u.uFloc.value = k.floc; u.uBar.value = k.bar; u.uBarA.value = k.barAngle; u.uRd.value = k.rd; u.uYoung.value = k.young;
   u.uHii.value = k.hii; u.uDust.value = k.dust; u.uRing.value = k.ring; u.uKind.value = k.kind; u.uSpin.value = k.spin;
-  const rt = new WebGLRenderTarget(size, size, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
-  const prev = r.getRenderTarget();
-  mapPass.render(r, rt);
-  r.setRenderTarget(prev);
+  mapPass.render(r, rt, { x: 0, y: y0, z: 1, w: y1 }, 0);
+}
+export function galaxyMap(r: WebGLRenderer, k: GalaxyLook, size: number): WebGLRenderTarget {
+  const rt = mapTarget(size);
+  paintMap(r, k, rt);
   return rt;
 }
 
-let volPass: FullPass | null = null;
 const rot = new Matrix3();
+/** Volumen de una galaxia, integrado a lo largo de cada rayo. */
+export const volPass = new FullPass(VOL_FRAG, {
+  tMap: { value: null }, tN: { value: null }, uRot: { value: rot }, uCam: { value: new Vector3() }, uTan: { value: new Vector2() }, uGain: { value: 1 }, uHz: { value: 0.01 }, uBulge: { value: 1 }, uBulgeR: { value: 0.1 }, uBulgeQ: { value: 1 },
+  uBar: { value: 0 }, uBarA: { value: 0 }, uQ: { value: 1 }, uAlpha: { value: 1 }, uSeed: { value: 0 }, uOut: { value: 0 }, uSpin: { value: 1 }, uDet: { value: 0 }, uKind: { value: 0 }, uCore: { value: new Vector3() },
+}, { blend: 'premul', defines: { STEPS: 64 } });
 const m4 = new Matrix4();
 
 /** Estrellas sueltas que dan grano al disco cuando se mira de cerca. */
 const starGeo = new Map<number, BufferGeometry>();
-function grains(n: number) {
+export function grains(n: number) {
   let g = starGeo.get(n);
   if (g) return g;
   const r = rng(77);
@@ -283,13 +292,15 @@ function grains(n: number) {
 export class GalaxyView {
   readonly scene = new Scene();
   private map: WebGLRenderTarget;
-  private noise: Data3DTexture;
   readonly pts: Points;
   private pu;
+  /** Parte del mapa ya dibujada. */
+  private done = 0;
+  /** Presencia, de 0 a 1: entra poco a poco cuando el mapa está completo. */
+  k = 0;
   used = 0;
-  constructor(r: WebGLRenderer, readonly look: GalaxyLook, mapSize: number, private steps: number, points: number) {
-    this.noise = noise3D(r);
-    this.map = galaxyMap(r, look, look.kind === 1 ? 4 : mapSize);
+  constructor(readonly look: GalaxyLook, mapSize: number, points: number) {
+    this.map = mapTarget(look.kind === 1 ? 4 : mapSize);
     this.pu = {
       tMap: { value: this.map.texture }, uM: { value: new Matrix4() }, uPx: { value: 1 }, uI: { value: 1 }, uHz: { value: look.hz }, uScale: { value: 1 },
     };
@@ -321,27 +332,31 @@ export class GalaxyView {
   get texture() {
     return this.map.texture;
   }
+  get ready() {
+    return this.done >= 1;
+  }
+  /** Dibuja otra franja del mapa: entero ocuparía a la gráfica lo que veinte cuadros. */
+  grow(r: WebGLRenderer) {
+    const to = Math.min(1, this.done + BUDGET / this.map.width ** 2);
+    paintMap(r, this.look, this.map, this.done, to);
+    this.done = to;
+  }
   /**
    * center: cámara → centro (km); basis: ejes de la galaxia (X, normal, Z) en el mundo; R: radio (km).
    * Dibuja el volumen en `target` (media resolución) y deja las estrellas sueltas listas en `scene`.
    */
-  render(r: WebGLRenderer, target: WebGLRenderTarget, cam: PerspectiveCamera, center: Vector3, basis: Matrix3, R: number, alpha: number, px: number, grainI: number, expo = 1, detail = 0) {
-    volPass ??= new FullPass(VOL_FRAG, {
-      tMap: { value: null }, tN: { value: null }, uRot: { value: rot }, uCam: { value: new Vector3() }, uTan: { value: new Vector2() }, uGain: { value: 1 }, uHz: { value: 0.01 }, uBulge: { value: 1 }, uBulgeR: { value: 0.1 }, uBulgeQ: { value: 1 },
-      uBar: { value: 0 }, uBarA: { value: 0 }, uQ: { value: 1 }, uAlpha: { value: 1 }, uSeed: { value: 0 }, uOut: { value: 0 }, uSpin: { value: 1 }, uDet: { value: 0 }, uKind: { value: 0 }, uCore: { value: new Vector3() },
-    }, { blend: 'premul', defines: { STEPS: this.steps } });
+  render(r: WebGLRenderer, target: WebGLRenderTarget, cam: PerspectiveCamera, center: Vector3, basis: Matrix3, R: number, alpha: number, px: number, grainI: number, expo = 1, detail = 0, rect?: Vector4) {
     const k = this.look;
     const u = volPass.mat.uniforms;
-    if (volPass.mat.defines.STEPS !== this.steps) (volPass.mat.defines.STEPS = this.steps), (volPass.mat.needsUpdate = true);
     // Mundo → galaxia: la base es ortonormal, su inversa es la traspuesta.
     const inv = basisInv.copy(basis).transpose();
     u.uCam.value.copy(center).multiplyScalar(-1 / R).applyMatrix3(inv);
     rot.setFromMatrix4(cam.matrixWorld).premultiply(inv);
     const t = Math.tan((cam.fov * Math.PI) / 360);
     u.uTan.value.set(t * cam.aspect, t);
-    u.tMap.value = this.map.texture; u.tN.value = this.noise; u.uGain.value = k.gain * expo; u.uHz.value = k.hz; u.uBulge.value = k.bulge; u.uBulgeR.value = k.bulgeR; u.uBulgeQ.value = k.bulgeFlat; u.uBar.value = k.bar; u.uBarA.value = k.barAngle;
+    u.tMap.value = this.map.texture; u.tN.value = noise.texture; u.uGain.value = k.gain * expo; u.uHz.value = k.hz; u.uBulge.value = k.bulge; u.uBulgeR.value = k.bulgeR; u.uBulgeQ.value = k.bulgeFlat; u.uBar.value = k.bar; u.uBarA.value = k.barAngle;
     u.uQ.value = k.q; u.uAlpha.value = alpha; u.uSeed.value = k.seed; u.uOut.value = k.outflow; u.uKind.value = k.kind; u.uDet.value = detail;
-    volPass.render(r, target);
+    volPass.render(r, target, rect);
     this.pts.visible = grainI > 0.004;
     if (this.pts.visible) {
       const e = basis.elements;

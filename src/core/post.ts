@@ -1,6 +1,6 @@
 import {
   AddEquation, BufferGeometry, CustomBlending, Float32BufferAttribute, HalfFloatType, LinearFilter, Mesh, NoBlending, OneFactor,
-  OneMinusSrcAlphaFactor, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type IUniform, type Texture, type WebGLRenderer,
+  OneMinusSrcAlphaFactor, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type Camera, type IUniform, type Texture, type WebGLRenderer,
 } from 'three';
 import { FULLSCREEN_VERT } from './glsl';
 
@@ -28,14 +28,41 @@ export class FullPass {
     m.frustumCulled = false;
     this.scene.add(m);
   }
-  render(r: WebGLRenderer, target: WebGLRenderTarget | null) {
+  /** rect: zona de la vista que se dibuja, de 0 a 1; `grow`, margen en píxeles del destino. */
+  render(r: WebGLRenderer, target: WebGLRenderTarget | null, rect?: Rect, grow = 1) {
+    if (!rect || !target) return draw(r, this.scene, ortho, target);
+    const v = target.viewport;
+    const x = Math.max(0, Math.floor(rect.x * v.z) - grow);
+    const y = Math.max(0, Math.floor(rect.y * v.w) - grow);
+    const was = target.scissorTest;
+    before.copy(target.scissor);
+    target.scissor.set(v.x + x, v.y + y, Math.min(v.z, Math.ceil(rect.z * v.z) + grow) - x, Math.min(v.w, Math.ceil(rect.w * v.w) + grow) - y);
+    target.scissorTest = true;
+    draw(r, this.scene, ortho, target);
+    target.scissor.copy(before);
+    target.scissorTest = was;
     r.setRenderTarget(target);
-    r.render(this.scene, ortho);
   }
 }
+/** Zona de la vista: esquinas (x, y) y (z, w), de 0 a 1. */
+export type Rect = Pick<Vector4, 'x' | 'y' | 'z' | 'w'>;
+const before = new Vector4();
+
+/**
+ * Dibuja sin resolver el muestreo múltiple. three lo resuelve al acabar cada `render`, y un cuadro tiene una docena:
+ * aquí se aplaza y `Post.finish` lo hace una sola vez, con la escena completa.
+ */
+export function draw(r: WebGLRenderer, scene: Scene, cam: Camera, target: WebGLRenderTarget | null) {
+  r.setRenderTarget(target);
+  const n = target?.samples ?? 0;
+  if (target) target.samples = 0;
+  r.render(scene, cam);
+  if (target) target.samples = n;
+}
+const nothing = new Scene();
 
 const rt = (w: number, h: number, samples = 0, depth = false) =>
-  new WebGLRenderTarget(w, h, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, samples, depthBuffer: depth, generateMipmaps: false });
+  new WebGLRenderTarget(w, h, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, samples, depthBuffer: depth, resolveDepthBuffer: false, generateMipmaps: false });
 
 const LEVELS = 6;
 
@@ -48,7 +75,7 @@ export class Post {
   private size = new Vector2(1, 1);
   private pDown: FullPass;
   private pUp: FullPass;
-  private pOut: FullPass;
+  readonly pOut: FullPass;
   private pVol: FullPass;
   exposure = 1;
   bloom = 0.085;
@@ -153,20 +180,28 @@ export class Post {
       this.up[i].setSize(W, H);
     }
   }
-  /** soft: suavizado, 0 fuera de las galaxias y 1 dentro. */
-  compositeVolumes(r: WebGLRenderer, soft = 0) {
-    const u = this.pVol.mat.uniforms;
-    u.uTexel.value.set(1 / this.vol.width, 1 / this.vol.height);
-    u.uSoft.value = soft;
-    this.pVol.render(r, this.hdr);
+  /** Los pases de cada cuadro, aparte del último, `pOut`. */
+  get passes() {
+    return [this.pDown, this.pUp, this.pVol];
   }
-  clearVolumes(r: WebGLRenderer) {
-    r.setRenderTarget(this.vol);
+  /** soft: suavizado, 0 fuera de las galaxias y 1 dentro; rect: zona de la vista que ocupa el volumen. */
+  compositeVolumes(r: WebGLRenderer, soft = 0, rect?: Rect, vol = this.vol, target = this.hdr) {
+    const u = this.pVol.mat.uniforms;
+    u.tVol.value = vol.texture;
+    u.uTexel.value.set(1 / vol.width, 1 / vol.height);
+    u.uSoft.value = soft;
+    // El margen cubre los puntos del búfer pequeño que alcanzan el filtro y la media de 3 × 3.
+    this.pVol.render(r, target, rect, Math.ceil(4 / this.volScale));
+  }
+  clearVolumes(r: WebGLRenderer, vol = this.vol) {
+    r.setRenderTarget(vol);
     r.setClearColor(0x000000, 0);
     r.clear(true, false, false);
     r.setClearColor(0x000000, 1);
   }
   finish(r: WebGLRenderer, seed: number) {
+    r.setRenderTarget(this.hdr);
+    r.render(nothing, ortho);
     let src: Texture = this.hdr.texture;
     let tw = this.size.x;
     let th = this.size.y;

@@ -69,6 +69,10 @@ TypeScript, three.js y shaders propios, sin framework ni servidor: es un sitio e
 - Las posiciones se guardan en kilómetros con doble precisión y la cámara está siempre en el origen, así que la misma escena sirve para 400 km y para 93,000 millones de años luz.
 - Los vuelos siguen la trayectoria óptima de zoom y desplazamiento de van Wijk y Nuij.
 - La imagen se calcula en HDR, con destello y mapeo de tonos neutro.
+- De las galaxias y nebulosas solo se calcula la parte de la pantalla que ocupan.
+- Nada pesado ocurre de golpe: los shaders se compilan en segundo plano, las imágenes se decodifican en otro hilo y suben por franjas, y los modelos de galaxias y el cielo que curva un agujero negro se dibujan por partes, en varios cuadros.
+- Primero se descarga lo que se ve al entrar; lo que pesa y queda lejos, al final.
+- Si el equipo no da más de sí, baja la resolución lo justo y la recupera cuando puede.
 - Cuando un mapa se queda sin resolución, los planetas pasan a filtro bicúbico y el detalle restante es procedimental.
 
 ```

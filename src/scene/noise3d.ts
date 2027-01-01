@@ -1,14 +1,42 @@
 import { GLSL3, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, WebGL3DRenderTarget, type Data3DTexture, type WebGLRenderer } from 'three';
 
-let cached: Data3DTexture | null = null;
+const N = 64;
+/** Capas que se dibujan en cada cuadro. */
+const PER_FRAME = 8;
 
 /** Textura 3D periódica con cuatro ruidos: fbm de gradiente, crestas, celular y fbm fino. Se genera en la GPU al arrancar. */
-export function noise3D(r: WebGLRenderer, N = 64): Data3DTexture {
-  if (cached) return cached;
-  const rt = new WebGL3DRenderTarget(N, N, N, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
-  const t = rt.texture;
-  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
-  const mat = new RawShaderMaterial({
+class Noise {
+  readonly scene = new Scene();
+  readonly mat;
+  private rt = new WebGL3DRenderTarget(N, N, N, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  private z = { value: 0 };
+  private k = 0;
+  private cam = new OrthographicCamera();
+  constructor() {
+    const t = this.rt.texture;
+    t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
+    this.mat = material(this.z);
+    const m = new Mesh(new PlaneGeometry(2, 2), this.mat);
+    m.frustumCulled = false;
+    this.scene.add(m);
+  }
+  /** La textura, o `null` si aún no está completa. */
+  get texture() {
+    return this.k === N ? (this.rt.texture as Data3DTexture) : null;
+  }
+  grow(r: WebGLRenderer) {
+    for (let n = 0; n < PER_FRAME && this.k < N; n++) {
+      this.z.value = (this.k + 0.5) / N;
+      r.setRenderTarget(this.rt, this.k++);
+      r.render(this.scene, this.cam);
+    }
+    return true;
+  }
+}
+export const noise = new Noise();
+
+function material(z: { value: number }) {
+  return new RawShaderMaterial({
     glslVersion: GLSL3, depthTest: false, depthWrite: false,
     vertexShader: 'in vec3 position; out vec2 v; void main(){ v=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }',
     fragmentShader: /* glsl */ `precision highp float; in vec2 v; out vec4 o; uniform float z;
@@ -22,20 +50,6 @@ export function noise3D(r: WebGLRenderer, N = 64): Data3DTexture {
         float c=1.-(w(p*4.,4.)*.62+w(p*8.,8.)*.27+w(p*16.,16.)*.11)*1.05;
         float d=0.; s=.5; n=8.; for(int k=0;k<3;k++){ d+=s*g(p*n+3.,n); s*=.55; n*=2.; }
         o=clamp(vec4(.5+a*1.05,b,c,.5+d*1.05),0.,1.); }`,
-    uniforms: { z: { value: 0 } },
+    uniforms: { z },
   });
-  const sc = new Scene();
-  const m = new Mesh(new PlaneGeometry(2, 2), mat);
-  m.frustumCulled = false;
-  sc.add(m);
-  const cam = new OrthographicCamera();
-  const prev = r.getRenderTarget();
-  for (let k = 0; k < N; k++) {
-    mat.uniforms.z.value = (k + 0.5) / N;
-    r.setRenderTarget(rt, k);
-    r.render(sc, cam);
-  }
-  r.setRenderTarget(prev);
-  mat.dispose();
-  return (cached = t as Data3DTexture);
 }

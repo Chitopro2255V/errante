@@ -4,7 +4,7 @@ import { PC, clamp, logSmooth, rng, smooth } from '../core/units';
 import type { Beacon } from './andromeda';
 import type { Ctx } from './context';
 import type { Cosmos, Gal } from './cosmos';
-import { noise3D } from './noise3d';
+import { noise } from './noise3d';
 import { BLACK } from './planet';
 import { STAR_BODY, STAR_FRAG } from './starfield';
 
@@ -95,7 +95,7 @@ export class Swarm {
   update(cosmos: Cosmos) {
     const { rig, starDim, dpr, dt } = this.ctx;
     const h = cosmos.host;
-    const map = h?.view?.texture;
+    const map = h?.view?.ready && noise.texture ? h.view.texture : undefined;
     this.scene.visible = !!(h && map);
     if (!h || !map) return void (this.host = null);
     const { g } = this;
@@ -106,7 +106,7 @@ export class Swarm {
     const away = h === cosmos.mw ? logSmooth(260 * PC, 1300 * PC, rig.abs(v2).length()) : 1;
     const edge = 1 - smooth(1.05, 1.3, v1.length() / h.R);
     g.tMap.value = map;
-    g.tN.value = noise3D(this.ctx.renderer);
+    g.tN.value = noise.texture;
     g.uInv.value.copy(h.basis).transpose();
     g.uG.value.copy(v1).multiplyScalar(1 / h.R).applyMatrix3(g.uInv.value);
     g.uR.value = h.R / PC;

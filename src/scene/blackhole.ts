@@ -1,5 +1,5 @@
 import { L } from '../core/lang';
-import { Color, HalfFloatType, LinearFilter, Matrix3, PerspectiveCamera, Quaternion, RGBAFormat, Vector2, Vector3, WebGLRenderTarget } from 'three';
+import { HalfFloatType, LinearFilter, Matrix3, PerspectiveCamera, Quaternion, RGBAFormat, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import { radec } from '../core/frames';
 import { BLACKBODY, NOISE } from '../core/glsl';
 import { FullPass, VIEW_SHIFT, type Post } from '../core/post';
@@ -87,17 +87,30 @@ void main(){
 /** Agujeros negros sin rotación: geodésicas nulas en la métrica de Schwarzschild, trazadas por píxel. */
 export class BlackHoles {
   readonly holes: Hole[] = [];
-  private pass: FullPass;
+  readonly pass: FullPass;
+  /** Búfer de paso para las galaxias y nebulosas del cielo capturado, a la misma escala que en pantalla. */
+  private vol: WebGLRenderTarget;
   private atlas: WebGLRenderTarget;
   private cap = new PerspectiveCamera(90, 1, 0.01, 10);
-  private captured: { h: Hole; pos: Vector3; t: number; loc: Vector3 } | null = null;
+  /** Cielo capturado: `next`, la cara que toca (6, todas al día); `whole`, ya se completó una vez. */
+  private captured: { h: Hole; pos: Vector3; t: number; loc: Vector3; next: number; whole: boolean; models: number } | null = null;
   private size: number;
   active: Hole | null = null;
-  fade = 0;
+  private goal = 0;
+  /** Hay un agujero a la vista sin su cielo. */
+  get waiting() {
+    return this.goal > 0.004 && !this.fade;
+  }
+  /** Presencia en pantalla: nada hasta tener el cielo completo que su gravedad va a doblar. */
+  get fade() {
+    return this.active && this.captured?.h === this.active && this.captured.whole ? this.goal : 0;
+  }
 
   constructor(private ctx: Ctx, private cosmos: Cosmos, private systems: StarSystems) {
     this.size = ctx.q.tier === 'alta' ? 1280 : ctx.q.tier === 'media' ? 1024 : 640;
     this.atlas = new WebGLRenderTarget(this.size * 3, this.size * 2, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
+    const n = Math.round(this.size * ctx.q.volScale);
+    this.vol = new WebGLRenderTarget(n, n, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     this.pass = new FullPass(FRAG, {
       tEnv: { value: this.atlas.texture }, uCam: { value: new Vector3() }, uRot: { value: new Matrix3() }, uInv: { value: new Matrix3() }, uTan: { value: new Vector2() }, uDisk: { value: new Vector2(3, 12) }, uT: { value: 5000 }, uGain: { value: 1 }, uTime: { value: 0 }, uJet: { value: 0 }, uFade: { value: 1 }, uEnv: { value: 1 }, uTile: { value: 0.5 / this.size }, uAcc: { value: 0.09 },
     }, { blend: 'premul', defines: { STEPS: ctx.q.tier === 'alta' ? 190 : ctx.q.tier === 'media' ? 130 : 96 } });
@@ -158,34 +171,38 @@ export class BlackHoles {
   update() {
     const { rig, px, dpr } = this.ctx;
     this.active = null;
-    this.fade = 0;
+    this.goal = 0;
     for (const h of this.holes) {
       rig.relObj(h.obj, v1);
       const d = v1.length();
       h.px = ((2.6 * h.rs) / d) * px;
       const f = logSmooth(0.9 * dpr, 5 * dpr, h.px);
-      if (f > this.fade) (this.fade = f), (this.active = h);
+      if (f > this.goal) (this.goal = f), (this.active = h);
     }
   }
 
-  /** `scene(cam, target)` dibuja el cielo de fondo con la cámara dada. */
-  render(post: Post, scene: (cam: PerspectiveCamera, target: WebGLRenderTarget) => void) {
+  /** `scene(cam, target, vol)` dibuja el cielo de fondo con la cámara dada. */
+  render(post: Post, scene: Backdrop) {
     const h = this.active;
-    if (!h || this.fade < 0.004) return;
-    const { rig, renderer, clock } = this.ctx;
+    const { rig, renderer, clock, warm, dpr } = this.ctx;
+    if (!h || this.goal < 0.004 || !warm.need(this.pass)) return;
     rig.relObj(h.obj, v1);
     rig.abs(v2);
-    const c = this.captured;
-    // El fondo se captura al llegar y se rehace si la cámara o la compañera se mueven lo bastante.
-    const moved = c ? v2.distanceTo(c.pos) : Infinity;
-    const orbit = c && h.obj.loc.lengthSq() ? h.obj.loc.angleTo(c.loc) : 0;
-    const scale = h.obj.loc.lengthSq() ? h.obj.loc.length() * 0.02 : Math.max(h.rs * 2000, 1e9);
-    if (!c || c.h !== h || moved > scale || orbit > 0.03 || clock.real - c.t > 20) {
-      if (!c || c.h !== h || clock.real - c.t > 0.4) {
-        this.capture(scene);
-        this.captured = { h, pos: v2.clone(), t: clock.real, loc: h.obj.loc.clone() };
-      }
+    let c = this.captured;
+    if (c?.h !== h) c = this.captured = { h, pos: v2.clone(), t: clock.real, loc: h.obj.loc.clone(), next: 0, whole: false, models: this.cosmos.models };
+    else if (c.next === 6) {
+      // El fondo se rehace si la cámara o la compañera se mueven lo bastante, o si ha aparecido una galaxia.
+      const moved = v2.distanceTo(c.pos);
+      const orbit = h.obj.loc.lengthSq() ? h.obj.loc.angleTo(c.loc) : 0;
+      const scale = h.obj.loc.lengthSq() ? h.obj.loc.length() * 0.02 : Math.max(h.rs * 2000, 1e9);
+      const age = clock.real - c.t;
+      if (age > 0.4 && (moved > scale || orbit > 0.03 || age > 20 || c.models !== this.cosmos.models)) c.pos.copy(v2), c.loc.copy(h.obj.loc), (c.t = clock.real), (c.next = 0), (c.models = this.cosmos.models);
     }
+    // Una cara por cuadro: las seis juntas detendrían la imagen. Solo van de una vez si el agujero ya está encima.
+    const now = !c.whole && h.px > 12 * dpr ? 6 : 1;
+    for (let i = 0; i < now && c.next < 6 && (!c.whole || clock.real >= c.t + c.next * 0.066); i++) this.capture(scene, c.next++);
+    if (c.next === 6) c.whole = true;
+    if (!c.whole) return;
     const u = this.pass.mat.uniforms;
     u.uCam.value.copy(v1).multiplyScalar(-1 / h.rs).applyMatrix3(h.frame);
     u.uInv.value.copy(h.frame);
@@ -197,32 +214,34 @@ export class BlackHoles {
     u.uGain.value = h.d.disk[3];
     u.uJet.value = h.d.jet ?? 0;
     u.uTime.value = clock.real;
-    u.uFade.value = this.fade;
+    u.uFade.value = this.goal;
     this.pass.render(renderer, post.hdr);
   }
 
-  private capture(scene: (cam: PerspectiveCamera, target: WebGLRenderTarget) => void) {
+  /** Dibuja una cara del cielo que rodea al agujero. */
+  private capture(scene: Backdrop, i: number) {
     const { renderer } = this.ctx;
     const n = this.size;
     const a = this.atlas;
     const sx = VIEW_SHIFT.value.x;
     const sy = VIEW_SHIFT.value.y;
     VIEW_SHIFT.value.set(0, 0);
-    a.viewport.set(0, 0, n * 3, n * 2);
+    a.viewport.set((i % 3) * n, Math.floor(i / 3) * n, n, n);
+    a.scissor.copy(a.viewport);
+    a.scissorTest = true;
     renderer.setRenderTarget(a);
-    renderer.setClearColor(new Color(0), 1);
+    renderer.setClearColor(0x000000, 1);
     renderer.clear(true, true, false);
-    FACES.forEach((q, i) => {
-      this.cap.quaternion.copy(q);
-      this.cap.updateMatrixWorld(true);
-      a.viewport.set((i % 3) * n, Math.floor(i / 3) * n, n, n);
-      scene(this.cap, a);
-    });
+    this.cap.quaternion.copy(FACES[i]);
+    this.cap.updateMatrixWorld(true);
+    scene(this.cap, a, this.vol);
+    a.scissorTest = false;
     a.viewport.set(0, 0, n * 3, n * 2);
     VIEW_SHIFT.value.set(sx, sy);
     renderer.setRenderTarget(null);
   }
 }
+type Backdrop = (cam: PerspectiveCamera, target: WebGLRenderTarget, vol: WebGLRenderTarget) => void;
 const v1 = new Vector3();
 const v2 = new Vector3();
 /** Orientaciones de las caras: +X, −X, +Y, −Y, +Z, −Z, con el mismo convenio que env(). */

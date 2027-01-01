@@ -118,9 +118,13 @@ export class SolarSystem {
   }
 
   /** Carga la superficie de un mundo antes de enseñarlo. */
-  async preload(id = 'tierra') {
+  async preload(id = 'tierra', priority?: RequestPriority) {
     const v = this.byId.get(id)?.view;
-    await v?.preload(Math.min(this.ctx.q.maxTex >= 4 ? 4 : 2, v.look.max));
+    await v?.preload(Math.min(this.ctx.q.maxTex >= 4 ? 4 : 2, v.look.max), priority);
+  }
+  /** Lo que se ve en la portada. */
+  get home() {
+    return [this.byId.get('tierra')!.view.group, this.byId.get('luna')!.view.group, this.sun.group];
   }
   /** La Tierra ya tiene al menos su mapa básico. */
   get homeReady() {

@@ -211,12 +211,12 @@ void main(){
   // Se trabaja en el espacio en que el planeta es una esfera de radio 1.
   vec3 sq=vec3(1.,1./(1.-uFlat),1.);
   vec3 P=vP*sq, C=uCam*sq, rd=normalize(P-C), S=normalize(uSun*sq);
-  float b=dot(P,rd), Rt=1.+uTop, d=b*b-dot(P,P)+Rt*Rt; if(d<0.) discard;
+  float b=dot(P,rd), Rt=1.+uTop, d=b*b-dot(P,P)+Rt*Rt; gl_FragColor=vec4(0.); if(d<0.) return;
   float sd=sqrt(d), t0=-b-sd, t1=-b+sd;
   t0=max(t0,-length(P-C));
   float g=b*b-dot(P,P)+1.; bool ground=false;
   if(g>0.){ float tg=-b-sqrt(g); if(tg>t0){ t1=min(t1,tg); ground=true; } }
-  if(t1<=t0) discard;
+  if(t1<=t0) return;
   const int N=16; float dt=(t1-t0)/float(N), j=ign(gl_FragCoord.xy);
   vec3 tau=vec3(0.), sr=vec3(0.), sm=vec3(0.);
   for(int i=0;i<N;i++){
@@ -352,7 +352,7 @@ export class PlanetView {
       this.ring = new Mesh(geo, m);
       this.ring.renderOrder = 2;
       this.group.add(this.ring);
-      void tex.load(`${look.rings.tex}.png`, 'ring', true).then((t) => t && (this.u.tRing.value = t));
+      void tex.load(`${look.rings.tex}.png`, 'ring', true, 'low').then((t) => t && (this.u.tRing.value = t));
     }
     this.group.traverse((o) => (o.frustumCulled = false));
     this.group.visible = false;
@@ -378,16 +378,16 @@ export class PlanetView {
       this.u.tMap.value = this.tex.peek(this.file(0)) ?? GRAY;
     }
   }
-  private async request(w: number) {
+  private async request(w: number, priority?: RequestPriority) {
     // Todo se pide a la vez: el mapa básico llega antes y sirve mientras tanto.
     const base = async () => {
       if (this.level >= 0) return;
-      const t = await this.tex.load(this.file(0), 'color', true);
+      const t = await this.tex.load(this.file(0), 'color', true, priority);
       if (t && this.level < 0) (this.u.tMap.value = t), (this.level = 0);
     };
     const main = async () => {
       if (w <= 0) return;
-      const t = await this.tex.load(this.file(w), 'color');
+      const t = await this.tex.load(this.file(w), 'color', false, priority);
       if (t && w >= this.level) (this.u.tMap.value = t), (this.level = w);
     };
     const extra: [keyof typeof this.u, string, TexKind][] = [];
@@ -397,7 +397,7 @@ export class PlanetView {
     }
     if (this.look.normal && w >= 2) extra.push(['tNormal', `${this.look.normal}.jpg`, 'data']);
     await Promise.all([base(), main(), ...extra.map(async ([k, n, kind]) => {
-      const t = await this.tex.load(n, kind, true);
+      const t = await this.tex.load(n, kind, true, priority);
       if (!t) return;
       (this.u[k] as { value: Texture }).value = t;
       if (k === 'tNormal') (this.u.uHasNormal.value = 1), (this.u.uRelief.value = this.look.relief ?? 1);
@@ -405,9 +405,9 @@ export class PlanetView {
     })]);
     if (!this.look.normal && this.look.style !== 'earth' && this.look.style !== 'gas' && this.look.style !== 'cloud') this.u.uRelief.value = 2.2;
   }
-  preload(level: number) {
+  preload(level: number, priority?: RequestPriority) {
     this.want = level;
-    return this.request(level);
+    return this.request(level, priority);
   }
   get ready() {
     return this.level;

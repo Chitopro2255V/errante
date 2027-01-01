@@ -1,11 +1,14 @@
-import { Vector3, WebGLRenderer, type PerspectiveCamera, type Scene, type WebGLRenderTarget } from 'three';
+import { Vector3, WebGLRenderer, type PerspectiveCamera, type Scene, type Vector4, type WebGLRenderTarget } from 'three';
 import { Clock } from './core/clock';
-import { Post } from './core/post';
+import { Post, draw } from './core/post';
 import { pickQuality } from './core/quality';
 import { Rig } from './core/rig';
 import { Textures } from './core/textures';
 import type { Obj } from './core/types';
 import { clamp, lerp } from './core/units';
+import { Pace } from './core/pace';
+import { Warmer } from './core/warm';
+import { noise } from './scene/noise3d';
 import type { Ctx, Options } from './scene/context';
 import { SolarSystem } from './scene/solar';
 import { StarField } from './scene/starfield';
@@ -39,6 +42,10 @@ export class Engine {
   readonly sky: Sky;
   readonly canvas: HTMLCanvasElement;
   frame = 0;
+  /** La imagen de la portada tapa la escena y aún no puede sustituirla: se prepara todo sin dibujarlo. */
+  hidden = false;
+  /** Cuadros dibujados. */
+  drawn = 0;
   /** Tamaño en píxeles CSS. */
   cssW = 1;
   cssH = 1;
@@ -46,9 +53,7 @@ export class Engine {
   /** Se llama antes de mover la cámara, con los astros ya en su sitio. */
   onSteer?: (dt: number) => void;
   private last = 0;
-  private slow = 0;
-  private fast = 0;
-  private scale = 1;
+  private pace = new Pace();
   private manual = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -56,10 +61,13 @@ export class Engine {
     const r = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     r.autoClear = false;
     r.setPixelRatio(1);
+    // Revisar cada sombreador obliga a esperar a que termine de compilarse.
+    r.debug.checkShaderErrors = import.meta.env.DEV;
     const q = pickQuality(r.getContext() as WebGL2RenderingContext);
     const opt: Options = { orbits: true, labels: true, enlarge: true, constellations: false, exoplanets: false, pulsars: false, clusters: false, deepsky: true, belts: true };
     this.post = new Post(q.samples, q.volScale);
-    this.ctx = { renderer: r, rig: this.rig, clock: this.clock, tex: new Textures(r, q.texBudget), opt, q, dt: 0, w: 1, h: 1, dpr: 1, px: 1, starDim: 1 };
+    const warm = new Warmer(r, this.rig.cam, this.post.hdr);
+    this.ctx = { renderer: r, rig: this.rig, clock: this.clock, tex: new Textures(r, q.texBudget), warm, opt, q, dt: 0, w: 1, h: 1, dpr: 1, px: 1, starDim: 1 };
     this.solar = new SolarSystem(this.ctx);
     this.stars = new StarField(this.ctx);
     this.cosmos = new Cosmos(this.ctx);
@@ -72,6 +80,11 @@ export class Engine {
     this.swarm = new Swarm(this.ctx);
     this.sky = new Sky(this.ctx, this.stars, this.systems);
     this.systems.constellationName = (c) => this.cosmos.constellations.get(c) ?? c;
+    for (const o of this.solar.home) warm.watch(o, 0, true);
+    for (const p of [this.stars.sky, ...this.post.passes]) warm.pass(p, 0);
+    warm.pass(this.post.pOut, 0, true);
+    warm.watch(noise.scene);
+    for (const p of [...this.cosmos.passes, this.nebulae.pass, this.holes.pass]) warm.pass(p, 2);
     this.resize();
     addEventListener('resize', () => this.resize());
     // En el teléfono, el lienzo cambia de tamaño al girarlo o al esconderse la barra, a veces después del aviso de `resize`.
@@ -80,17 +93,28 @@ export class Engine {
     canvas.addEventListener('webglcontextrestored', () => location.reload());
   }
 
-  /** Carga los catálogos. La Tierra ya se ve mientras tanto. */
+  /** La Tierra de la portada, completa. */
+  home: Promise<unknown> = Promise.resolve();
+  /** Carga los catálogos. Lo primero es lo que se ve al entrar; lo que pesa y queda lejos, al final. */
   async load() {
-    void this.solar.preload();
-    await Promise.all([this.stars.load(), this.cosmos.load(), this.systems.load(), this.pulsars.load(), this.sky.load('moderna')]);
-    void this.markers.load(this.systems, this.pulsars);
+    const direct = location.hash.length > 1;
+    this.home = this.solar.preload('tierra', direct ? 'low' : 'high');
+    const stars = this.stars.load();
+    if (!direct) await Promise.race([Promise.all([this.home, stars]), new Promise((r) => setTimeout(r, 1500))]);
+    await Promise.all([stars, this.cosmos.load(), this.systems.load(), this.pulsars.load(), this.sky.load('moderna')]);
     this.holes.build();
     const m31 = this.cosmos.gals.get('andromeda');
     if (m31) this.swarm.setBeacons(settleAndromeda(m31, this.systems, this.nebulae));
     this.ready = true;
-    // Las demás tradiciones pesan poco y así el buscador las encuentra.
-    void Promise.allSettled(CULTURES.map((c) => this.sky.load(c.id))).then(() => this.onSky?.());
+    void this.rest();
+  }
+  private async rest() {
+    await Promise.race([this.home, new Promise((r) => setTimeout(r, 8000))]);
+    void this.stars.sharpen();
+    // Las demás tradiciones del cielo pesan poco y así el buscador las encuentra.
+    await Promise.allSettled([this.markers.load(this.systems, this.pulsars), ...CULTURES.map((c) => this.sky.load(c.id))]);
+    this.onSky?.();
+    void this.cosmos.loadWeb();
   }
   /** Todas las tradiciones están cargadas. */
   onSky?: () => void;
@@ -100,7 +124,7 @@ export class Engine {
     this.cssW = this.canvas.clientWidth || innerWidth;
     this.cssH = this.canvas.clientHeight || innerHeight;
     const c = this.ctx;
-    c.dpr = c.q.dpr * this.scale;
+    c.dpr = c.q.dpr * this.pace.scale;
     c.w = Math.max(1, Math.round(this.cssW * c.dpr));
     c.h = Math.max(1, Math.round(this.cssH * c.dpr));
     c.renderer.setSize(c.w, c.h, false);
@@ -113,10 +137,10 @@ export class Engine {
     this.last = performance.now();
     const loop = (now: number) => {
       if (!this.manual) requestAnimationFrame(loop);
-      const dt = Math.min(0.1, (now - this.last) / 1000);
+      const dt = (now - this.last) / 1000;
       this.last = now;
       this.adapt(dt);
-      this.step(dt);
+      this.step(Math.min(0.1, dt));
     };
     requestAnimationFrame(loop);
   }
@@ -125,13 +149,14 @@ export class Engine {
     this.manual = true;
   }
 
-  /** Resolución dinámica: baja si no se sostienen ~40 fps y se recupera si sobra tiempo. */
+  /** Mientras se trabaja por adelantado, los cuadros largos no dicen nada del equipo. */
   private adapt(dt: number) {
-    if (document.hidden || this.frame < 90) return;
-    this.slow = dt > 1 / 38 ? this.slow + 1 : Math.max(0, this.slow - 2);
-    this.fast = dt < 1 / 57 ? this.fast + 1 : 0;
-    if (this.slow > 40 && this.scale > 0.5) (this.scale = Math.max(0.5, this.scale * 0.85)), (this.slow = 0), this.resize();
-    else if (this.fast > 420 && this.scale < 1) (this.scale = Math.min(1, this.scale * 1.12)), (this.fast = 0), this.resize();
+    if (document.hidden || this.drawn < 30 || dt > 0.5 || !this.complete || !noise.texture || this.cosmos.growing) return;
+    if (this.pace.push(dt)) this.resize();
+  }
+  /** Está preparado todo lo que ocupa un buen trozo de la vista. */
+  get complete() {
+    return !(this.ctx.warm.pending(1) || this.cosmos.missing || this.nebulae.missing || this.holes.waiting);
   }
 
   step(dt: number) {
@@ -158,54 +183,67 @@ export class Engine {
     this.markers.update();
     this.streaks.update(this.rig.dist);
     c.starDim = lerp(c.starDim, 1 - 0.72 * clamp(this.solar.glow), 1 - Math.exp(-dt * 3));
-    this.render();
+    this.prepare();
+    // Detrás de la portada basta un ensayo: el primer dibujo de cada sombreador es el más lento.
+    const wait = c.warm.pending(0);
+    if (this.hidden ? !this.drawn && !wait && this.solar.homeReady : this.drawn || !wait) this.render(), this.drawn++;
     this.onFrame?.(dt);
   }
 
-  /** Cielo profundo: panorama, cosmos, volúmenes y estrellas. `direct` dibuja los volúmenes sin búfer intermedio. */
-  private background(cam: PerspectiveCamera, target: WebGLRenderTarget, direct: boolean) {
+  /** Trabajo por adelantado, un poco en cada cuadro: sombreadores, ruido y modelos de galaxias. */
+  private prepare() {
+    const { renderer: r, warm } = this.ctx;
+    warm.watch(this.stars.scene, 0);
+    for (const { scene } of [this.cosmos, this.solar, this.systems, this.nebulae, this.pulsars, this.markers, this.streaks, this.swarm, this.sky]) warm.watch(scene);
+    warm.tick();
+    // Un paso no empieza hasta que la gráfica ha terminado el anterior: así el trabajo no se acumula delante de la imagen.
+    const gl = r.getContext() as WebGL2RenderingContext;
+    if (this.fence && gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return;
+    gl.deleteSync(this.fence);
+    this.fence = null;
+    const did = noise.texture ? this.cosmos.grow() : warm.ready(noise) && noise.grow(r);
+    if (!did) return;
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  }
+  private fence: WebGLSync | null = null;
+
+  /** Cielo profundo: panorama, cosmos, volúmenes y estrellas. `vol`, búfer de paso de los volúmenes. */
+  private background(cam: PerspectiveCamera, target: WebGLRenderTarget, vol: WebGLRenderTarget) {
     const { renderer: r } = this.ctx;
     const { post } = this;
     this.stars.renderSky(target, cam);
-    r.setRenderTarget(target);
-    r.render(this.cosmos.scene, cam);
-    const compose = (grains: Scene | null, soft = 0) => {
-      if (!direct) post.compositeVolumes(r, soft);
-      r.setRenderTarget(target);
-      if (grains) r.render(grains, cam);
-      if (!direct) post.clearVolumes(r);
+    draw(r, this.cosmos.scene, cam, target);
+    const compose = (grains: Scene | null, soft: number, rect: Vector4) => {
+      post.compositeVolumes(r, soft, rect, vol, target);
+      if (grains) draw(r, grains, cam, target);
+      post.clearVolumes(r, vol);
     };
-    const vol = direct ? target : post.vol;
-    this.cosmos.renderVolumes(vol, cam, (g, inside) => compose(g.view!.pts.visible ? g.view!.scene : null, inside));
+    this.cosmos.renderVolumes(vol, cam, (g, inside, rect) => compose(g.view!.pts.visible ? g.view!.scene : null, inside, rect));
     this.nebulae.render(vol, cam, compose);
-    r.setRenderTarget(target);
-    r.render(this.stars.scene, cam);
-    if (this.swarm.scene.visible) r.render(this.swarm.scene, cam);
+    draw(r, this.stars.scene, cam, target);
+    if (this.swarm.scene.visible) draw(r, this.swarm.scene, cam, target);
   }
 
   private render() {
     const { renderer: r } = this.ctx;
     const cam = this.rig.cam;
     const { hdr } = this.post;
+    this.cosmos.missing = this.nebulae.missing = false;
     this.post.clearVolumes(r);
     r.setRenderTarget(hdr);
     r.setClearColor(0x000000, 1);
     r.clear(true, true, false);
     // Un agujero negro a pantalla completa ya incluye su propio fondo.
     if (this.holes.fade < 0.999) {
-      this.background(cam, hdr, false);
-      r.setRenderTarget(hdr);
-      r.render(this.sky.scene, cam);
-      r.render(this.markers.scene, cam);
-      if (this.systems.scene.visible) r.render(this.systems.scene, cam);
-      if (this.pulsars.scene.visible) r.render(this.pulsars.scene, cam);
-      if (this.solar.scene.visible) r.render(this.solar.scene, cam);
-      if (this.streaks.scene.visible) r.render(this.streaks.scene, cam);
+      this.background(cam, hdr, this.post.vol);
+      draw(r, this.sky.scene, cam, hdr);
+      draw(r, this.markers.scene, cam, hdr);
+      for (const { scene } of [this.systems, this.pulsars, this.solar, this.streaks]) if (scene.visible) draw(r, scene, cam, hdr);
     }
-    this.holes.render(this.post, (c, t) => {
-      this.background(c, t, true);
-      r.setRenderTarget(t);
-      this.systems.renderFor(c);
+    this.holes.render(this.post, (c, t, vol) => {
+      this.background(c, t, vol);
+      this.systems.renderFor(c, t);
     });
     this.post.finish(r, (this.frame % 64) * 5.588);
   }

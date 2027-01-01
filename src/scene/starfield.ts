@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, PerspectiveCamera, Points, Scene, ShaderMaterial, Vector2, Vector3, type Texture, type WebGLRenderTarget } from 'three';
-import { dataUrl } from '../core/data';
+import { catalog } from '../core/data';
 import { FullPass } from '../core/post';
 import { GAL_CENTER, GAL_NORTH, GAL_ROT } from '../core/frames';
 import { BLACKBODY } from '../core/glsl';
@@ -39,7 +39,7 @@ export class StarField {
   private u = {
     uCam: { value: new Vector3() }, uLim: { value: 6.6 }, uDpr: { value: 1 }, uDim: { value: 1 }, uHide: { value: -1 },
   };
-  private sky: FullPass;
+  readonly sky: FullPass;
   private cam = new Vector3();
 
   constructor(private ctx: Ctx) {
@@ -62,10 +62,18 @@ export class StarField {
     );
   }
 
-  async load() {
-    const { tex, q } = this.ctx;
-    void tex.load('gaia-1k.webp', 'color', true).then((t) => t && this.sky.mat.uniforms.tSky.value === BLACK && (this.sky.mat.uniforms.tSky.value = t));
-    const res = await fetch(dataUrl('stars.bin'));
+  /** El panorama en baja resolución y las estrellas del catálogo: bastan para la portada. */
+  first: Promise<unknown> = Promise.resolve();
+  load() {
+    const { tex } = this.ctx;
+    const sky = tex.load('gaia-1k.webp', 'color', true, 'high').then((t) => t && this.sky.mat.uniforms.tSky.value === BLACK && (this.sky.mat.uniforms.tSky.value = t));
+    const stars = this.loadStars();
+    this.first = Promise.all([sky, stars]);
+    return stars;
+  }
+  private async loadStars() {
+    const { q } = this.ctx;
+    const res = await catalog('stars.bin', 'high');
     const buf = await res.arrayBuffer();
     const n = buf.byteLength / 16;
     this.count = n;
@@ -105,8 +113,12 @@ export class StarField {
     this.sun = new Points(sg, m);
     this.sun.frustumCulled = false;
     this.scene.add(this.sun);
-    const big = q.maxTex >= 8 ? '8k' : '4k';
-    void tex.load(`gaia-${big}.webp`, 'color', true).then((t) => t && (this.sky.mat.uniforms.tSky.value = t));
+  }
+  /** El panorama a toda resolución, que pesa: se pide cuando la portada ya está completa. */
+  async sharpen() {
+    const { tex, q } = this.ctx;
+    const t = await tex.load(`gaia-${q.maxTex >= 8 ? 8 : 4}k.webp`, 'color', true);
+    if (t) this.sky.mat.uniforms.tSky.value = t;
   }
 
   update() {

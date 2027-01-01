@@ -49,6 +49,8 @@ export class App {
   private flightText = h('span');
   private toastT = 0;
   private fadeGoal = 1;
+  /** Último momento en que la vista no estaba en negro, esperando. */
+  private held = 0;
   /** La imagen de la portada sigue tapando la escena. `sharp`: la Tierra está completa; `rush`: alguien ya quiere moverse. */
   private veiled = false;
   private sharp = false;
@@ -143,14 +145,14 @@ export class App {
     const { e } = this;
     const id = decodeURIComponent(location.hash.slice(1));
     if (!id) {
-      this.veiled = true;
+      this.veiled = e.hidden = true;
       // Quien quiera moverse ya no espera a la Tierra completa; si la conexión falla, tampoco se queda parado.
       const hurry = () => {
         this.rush = true;
         setTimeout(() => (this.sharp = true), 5000);
       };
       for (const ev of ['pointerdown', 'wheel', 'keydown']) addEventListener(ev, hurry, { once: true, passive: true });
-      await e.solar.preload();
+      await Promise.all([e.home, e.stars.first]);
       this.sharp = true;
       return;
     }
@@ -175,11 +177,13 @@ export class App {
       this.notice(L(`No hay ningún lugar llamado «${id}». Estás en la Tierra.`, `There is no place called “${id}”. You are at Earth.`));
     }
     this.fadeGoal = 1;
+    e.ctx.tex.gentle = true;
     document.body.classList.add('lista');
   }
   /** La escena toma el relevo de la imagen, ya dibujada debajo y con la Tierra en la misma postura. */
   private unveil() {
     this.veiled = false;
+    this.e.ctx.tex.gentle = true;
     this.e.rig.idle = 0;
     this.e.clock.release();
     document.body.classList.add('lista');
@@ -480,9 +484,16 @@ export class App {
     const { rig, post } = this.e;
     if (this.takeoff && !rig.flight) (this.takeoff = false), this.fly(true);
     if (this.docking && !rig.flight) (this.docking = false), this.sky.open && this.sky.landed();
-    if (this.veiled && this.e.frame > 2 && (this.sharp || ((this.rush || !this.intro) && this.e.solar.homeReady))) this.unveil();
+    if (this.veiled) {
+      this.e.hidden = !(this.sharp || ((this.rush || !this.intro) && this.e.solar.homeReady));
+      if (this.e.drawn > 2 && !this.e.ctx.warm.pending(0)) this.unveil();
+    }
     const f = post.fade;
-    if (f !== this.fadeGoal) {
+    // Tras un fundido, la vista no aparece hasta estar completa, con un límite.
+    const now = performance.now();
+    const black = f === 0 && this.fadeGoal === 1;
+    if (!black) this.held = now;
+    if (f !== this.fadeGoal && !(black && !this.e.complete && now - this.held < 2500)) {
       post.fade = this.fadeGoal > f ? Math.min(this.fadeGoal, f + dt / 0.5) : Math.max(this.fadeGoal, f - dt / 0.22);
       if (post.fade === 0 && this.afterFade) this.afterFade(), (this.afterFade = null), (this.fadeGoal = 1);
     }

@@ -2,6 +2,7 @@ import type { WebGLRenderer } from 'three';
 import type { Clock } from '../core/clock';
 import type { Rig } from '../core/rig';
 import type { Textures } from '../core/textures';
+import type { Warmer } from '../core/warm';
 
 export interface Options {
   orbits: boolean;
@@ -32,6 +33,7 @@ export interface Ctx {
   rig: Rig;
   clock: Clock;
   tex: Textures;
+  warm: Warmer;
   opt: Options;
   q: Quality;
   dt: number;
