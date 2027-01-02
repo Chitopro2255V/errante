@@ -25,7 +25,7 @@ Un atlas navegable del universo conocido, en el navegador. Se viaja sin cortes d
 - **Galaxias**: la Vía Láctea y 10,182 más, colocadas según su distancia medida. Se puede entrar en ellas; Andrómeda tiene además sus propias estrellas, cúmulos y nebulosas.
 - **Gran escala**: Laniakea, la red cósmica y el borde del universo observable.
 
-La interfaz incluye buscador, control del tiempo, regla de escalas, recorrido guiado de 16 paradas y enlaces directos a cada objeto, como [`/#saturno`](https://universo-errante.vercel.app/#saturno) o [`/#con-ori`](https://universo-errante.vercel.app/#con-ori).
+La interfaz incluye buscador, control del tiempo, regla de escalas, recorrido guiado de 18 paradas y enlaces directos a cada objeto, como [`/#saturno`](https://universo-errante.vercel.app/#saturno) o [`/#con-ori`](https://universo-errante.vercel.app/#con-ori).
 
 ## Idiomas
 
